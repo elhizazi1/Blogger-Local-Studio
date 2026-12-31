@@ -448,7 +448,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   addEventListener('message',event=>{
     const msg=event.data;
     if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-gesture-state'||msg.nonce!==nonce||msg.revision!==revision||typeof msg.expanded!=='boolean'||!Number.isFinite(msg.scale)||msg.scale<=0||msg.scale>2)return;
-    expanded=msg.expanded;scale=msg.scale;document.documentElement.style.touchAction=expanded?'none':'';
+    expanded=msg.expanded;scale=msg.scale;document.documentElement.toggleAttribute('data-bls-large-cards',expanded&&msg.largeCards===true);document.documentElement.style.touchAction=expanded?'none':'';
     document.body.style.touchAction=expanded?'none':'';
     if(!expanded){touch=null;suppressClickUntil=0;}
     if(expanded&&Number.isFinite(msg.scrollY)&&msg.scrollY>=0)window.scrollTo(0,msg.scrollY);
@@ -610,9 +610,25 @@ body#layout .bls-sec-head code{color:var(--bls-muted)!important}
 html body#layout .bls-widget-tools .bls-action,html body#layout .bls-sec-inner > .bls-add{color:var(--bls-accent)!important}
 body#layout .bls-empty{background-color:var(--bls-bg)!important;color:var(--bls-muted)!important;border-color:var(--bls-line)!important}
 `.trim();
+  // Mobile fullscreen overview: increase the actual card content/height, not
+  // the virtual canvas width or authored column topology. The zoom gesture
+  // scales those same cards continuously; it never toggles this density.
+  const overviewCss=`
+html[data-bls-large-cards] body#layout .bls-section .bls-sec-title{font-size:20px!important;line-height:1.3}
+html[data-bls-large-cards] body#layout .bls-section .bls-sec-head code,html[data-bls-large-cards] body#layout .bls-widget .bls-wm code{font-size:14px!important;line-height:1.3}
+html[data-bls-large-cards] body#layout .bls-widget{min-height:70px!important;padding:10px 9px!important;gap:5px}
+html[data-bls-large-cards] body#layout .bls-widget .bls-wt strong{font-size:19px!important;line-height:1.35}
+html[data-bls-large-cards] body#layout .bls-widget .bls-wm{font-size:14px!important;line-height:1.3}
+html[data-bls-large-cards] body#layout .bls-widget-tools{gap:1px}
+html[data-bls-large-cards] body#layout .bls-widget-tools .bls-action{min-width:43px!important;height:43px!important;padding:5px!important}
+html[data-bls-large-cards] body#layout .bls-action svg{width:24px!important;height:24px!important}
+html[data-bls-large-cards] body#layout .bls-sec-inner>.bls-add{height:45px!important;font-size:17px!important}
+html[data-bls-large-cards] body#layout .bls-lock{font-size:13px!important}
+html[data-bls-large-cards] body#layout .bls-empty{font-size:16px!important}
+`.trim();
   const safeTitle=escapeCanvas(title);
   const pill=hasTemplateSkin?'<span class="bls-skin-pill">'+escapeCanvas(words.skin)+'</span>':'<span class="bls-skin-pill none">'+escapeCanvas(words.fallback)+'</span>';
   const script=validBridge?'<script nonce="'+escapeCanvas(bridge.scriptNonce)+'">('+layoutCanvasClient.toString()+')('+[bridge.nonce,revisionOf(xml),bridge.origin,geometryCss,hasTemplateSkin,words].map(v=>JSON.stringify(v).replace(/</g,'\\u003c')).join(',')+')</script>':'';
   const bar=validBridge?'':'<div class="bls-canvas-bar"><strong>body#layout · '+safeTitle+'</strong>'+pill+'</div>';
-  return '<!doctype html><html lang="'+escapeCanvas(language)+'" dir="'+dir+'"'+(['light','dark'].includes(theme)?' data-theme="'+theme+'"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+' · Layout</title><style>'+baseCss+'</style>'+(css?'<style data-template-skin="1">'+css+'</style>':'')+'<style data-studio-canvas-colors="1">'+studioColors+'</style></head><body id="layout"'+(bodyClass?' class="'+bodyClass+'"':'')+'>'+bar+content+script+'</body></html>';
+  return '<!doctype html><html lang="'+escapeCanvas(language)+'" dir="'+dir+'"'+(['light','dark'].includes(theme)?' data-theme="'+theme+'"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+' · Layout</title><style>'+baseCss+'</style>'+(css?'<style data-template-skin="1">'+css+'</style>':'')+'<style data-studio-canvas-colors="1">'+studioColors+'</style><style data-studio-layout-overview="1">'+overviewCss+'</style></head><body id="layout"'+(bodyClass?' class="'+bodyClass+'"':'')+'>'+bar+content+script+'</body></html>';
 }

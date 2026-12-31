@@ -4,7 +4,7 @@
 
 - Clean, independent distribution with six original sample themes and ten bilingual demo articles.
 - Responsive turquoise Studio shell, accessible controls, Arabic and English interfaces.
-- Interactive template-derived visual layout, including Blogger b:tag wrappers and safe layout CSS, with visibility/edit/add controls, full-viewport auto-fit and pinch zoom/touch pan, type-specific widget dialogs, illustrated local widget catalog and expandable widget outline.
+- Interactive template-derived visual layout, including Blogger b:tag wrappers and safe layout CSS, with visibility/edit/add controls, full-viewport auto-fit with enlarged mobile widget cards, compact controls and pinch zoom/touch pan, type-specific widget dialogs, illustrated local widget catalog and expandable widget outline.
 - Direct XML editor with font scaling, word wrap, accurate line numbers and line navigation.
 - Template compatibility analysis, local feed and resource inspectors, audit estimates, backups and project workspaces.
 - Advanced blog and post settings round-trip through the dashboard; draft status and metadata are retained on editing.

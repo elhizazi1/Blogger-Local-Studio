@@ -112,3 +112,13 @@ test('visual additions respect closed and full Blogger sections inside the serve
   // Existing dedicated developer-widget tooling can still deliberately override section constraints.
   assert.match(addWidget(xml,{sectionId:'closed'}).xml,/id='HTML1'/);
 });
+
+test('fullscreen overview enlarges generated cards without changing authored section geometry',()=>{
+  const html=renderLayoutCanvas(THEME_WITH_TEMPLATE_SKIN,{bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}});
+  const overview=html.match(/<style data-studio-layout-overview="1">([\s\S]*?)<\/style>/)?.[1];
+  assert.ok(overview);
+  assert.match(overview,/data-bls-large-cards[^\n]+\.bls-widget\{min-height:70px/);
+  assert.match(overview,/\.bls-wt strong\{font-size:19px/);
+  assert.doesNotMatch(overview.split('\n').filter(line=>!line.includes('.bls-action svg')).join('\n'),/(?:^|[;{])\s*(?:width|float|display|grid-template-columns|position|transform)\s*:/, 'overview does not modify wrapper/section geometry');
+  assert.match(html,/toggleAttribute\('data-bls-large-cards',expanded&&msg.largeCards===true\)/);
+});

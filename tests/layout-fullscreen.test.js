@@ -15,7 +15,7 @@ const mock=(active=true)=>{
   const scrolls=[],sizes=[],toasts=[];
   const ctx={document:{documentElement:{classList:{contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)}}},
     window:{scrollY:245,scrollTo:(x,y)=>scrolls.push([x,y]),StudioToast:{refreshPosition:()=>toasts.push(1)}},
-    layoutPanel:{classList:{contains:()=>active}},layoutCanvasZoom:.85,canvasScroll:{scrollLeft:71},
+    layoutPanel:{classList:{contains:()=>active}},layoutViewMode:'canvas',layoutCanvasZoom:.85,canvasScroll:{scrollLeft:71},
     layoutFullscreenButton:element('layout-fullscreen'),byId:element,
     requestAnimationFrame:fn=>fn(),fitLayoutCanvas:()=>sizes.push(1)};
   runInNewContext(source+'\nthis.setExpanded=setLayoutFullscreen;',ctx);
@@ -41,4 +41,5 @@ test('cannot expand a hidden layout tab; scoped CSS leaves its sticky action con
   assert.match(html,/html\.layout-expanded \.layout-canvas-scroll\{flex:1 1 0;height:auto;min-height:0;/);
   assert.match(html,/html\.layout-expanded \.layout-actions\{position:relative;bottom:auto;/);
   assert.match(html,/id="layout-fullscreen"[^>]*aria-pressed="false"/);
+  assert.match(html,/html\.layout-expanded \.layout-mode-bar\{display:none!important\}/);
 });
