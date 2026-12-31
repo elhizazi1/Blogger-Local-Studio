@@ -590,6 +590,8 @@
     "layout.canvasAdded": "تمت إضافة الأداة إلى القالب المحلي.",
     "layout.canvasEmptyState": "لا توجد أدوات في هذا القسم.",
     "layout.canvasPan": "تمرير المخطط أفقياً",
+    "layout.fullscreenEnter": "ملء الشاشة",
+    "layout.fullscreenExit": "إنهاء ملء الشاشة",
     "layout.canvasTitle": "معاينة التخطيط البصري",
     "layout.skinDetected": "يتضمن القالب CSS خاص بالتخطيط",
     "layout.skinMissing": "تخطيط مستند إلى بنية القالب",

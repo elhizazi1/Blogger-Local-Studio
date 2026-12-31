@@ -590,6 +590,8 @@
     "layout.canvasAdded": "Widget added to the local theme.",
     "layout.canvasEmptyState": "No widgets in this section.",
     "layout.canvasPan": "Pan layout horizontally",
+    "layout.fullscreenEnter": "Enter full screen",
+    "layout.fullscreenExit": "Exit full screen",
     "layout.canvasTitle": "Visual layout canvas preview",
     "layout.skinDetected": "Theme includes custom layout CSS",
     "layout.skinMissing": "Layout based on theme structure",
