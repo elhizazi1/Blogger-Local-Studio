@@ -120,10 +120,22 @@ export function analyzeLayout(xml) {
   };
 }
 
+function validateSettingChanges(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new LayoutError('Invalid widget settings');
+  const settings = Object.create(null);
+  const entries=Object.entries(input);
+  if(entries.length>2000)throw new LayoutError('Too many widget settings');
+  for (const [name,value] of entries) {
+    if (!/^[A-Za-z][\w.-]{0,63}$/.test(name) || typeof value !== 'string' || value.length > MAX_SETTING || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new LayoutError('Invalid widget setting: ' + name);
+    settings[name]=value;
+  }
+  return settings;
+}
+
 function validateRequest(request, sections) {
   if (!request || typeof request !== 'object' || !Array.isArray(request.sections)) throw new LayoutError('Invalid layout');
   const known = new Set(sections.map(section => section.node.attributes.id));
-  const existing = new Set(sections.flatMap(section => section.widgets.map(widget => widget.attributes.id)));
+  const existing = new Map(sections.flatMap(section => section.widgets.map(widget => [widget.attributes.id,widget])));
   const seenSections = new Set();
   const seenWidgets = new Set();
   const result = new Map();
@@ -136,16 +148,16 @@ function validateRequest(request, sections) {
       seenWidgets.add(widget.id);
       if (widget.title !== undefined && (typeof widget.title !== 'string' || widget.title.length > 200 || /[\u0000-\u001f\u007f]/.test(widget.title))) throw new LayoutError('Invalid widget title');
       if (widget.visible !== undefined && typeof widget.visible !== 'boolean') throw new LayoutError('Invalid widget visibility');
-      let settings;
-      if (widget.settings !== undefined) {
-        if (!widget.settings || typeof widget.settings !== 'object' || Array.isArray(widget.settings)) throw new LayoutError('Invalid widget settings');
-        settings = {};
-        for (const [name, value] of Object.entries(widget.settings)) {
-          if (!/^[A-Za-z][\w.-]{0,63}$/.test(name) || typeof value !== 'string' || value.length > MAX_SETTING || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new LayoutError('Invalid widget setting: ' + name);
-          settings[name] = value;
-        }
+      const settings=widget.settings===undefined?undefined:validateSettingChanges(widget.settings);
+      let removeSettings;
+      if(widget.removeSettings!==undefined){
+        const node=existing.get(widget.id),type=node.attributes.type,knownNames=new Set(settingNodes(node).map(n=>n.attributes.name));
+        const pattern=type==='LinkList'?/^(?:text|link)-(?:0|[1-9]\d{0,8})$/:type==='TextList'?/^item-(?:0|[1-9]\d{0,8})$/:null;
+        if(!pattern||!Array.isArray(widget.removeSettings)||widget.removeSettings.length>2000)throw new LayoutError('Invalid widget setting removal');
+        const seen=new Set();removeSettings=[];
+        for(const name of widget.removeSettings){if(typeof name!=='string'||!pattern.test(name)||!knownNames.has(name)||seen.has(name)||Object.hasOwn(settings||{},name))throw new LayoutError('Invalid widget setting removal: '+name);seen.add(name);removeSettings.push(name);}
       }
-      list.push({ id: widget.id, title: widget.title, visible: widget.visible, settings });
+      list.push({ id: widget.id, title: widget.title, visible: widget.visible, settings, removeSettings });
     }
     result.set(section.id, list);
   }
@@ -203,16 +215,18 @@ const cdataOf = value => '<![CDATA[' + value.replace(/\]\]>/g, ']]]]><![CDATA[>'
 function applySettings(xml, sections, validated) {
   const wanted = new Map();
   for (const widgets of validated.values()) for (const widget of widgets) {
-    if (widget.settings && Object.keys(widget.settings).length) wanted.set(widget.id, widget.settings);
+    if (Object.keys(widget.settings||{}).length || widget.removeSettings?.length) wanted.set(widget.id, widget);
   }
   if (!wanted.size) return xml;
   const edits = [];
   for (const section of sections) for (const widget of section.widgets) {
-    const changes = wanted.get(widget.attributes.id);
-    if (!changes) continue;
+    const request = wanted.get(widget.attributes.id);
+    if (!request) continue;
+    const changes=request.settings||{},removals=new Set(request.removeSettings||[]);
     const nodes = settingNodes(widget);
     const byName = new Map(nodes.map(node => [node.attributes.name, node]));
     const additions = [];
+    for(const node of nodes)if(removals.has(node.attributes.name))edits.push({start:node.start,end:node.end,text:''});
     for (const [name, value] of Object.entries(changes)) {
       const node = byName.get(name);
       if (!node) { additions.push([name, value]); continue; }
@@ -225,16 +239,25 @@ function applySettings(xml, sections, validated) {
     }
     if (additions.length) {
       const container = settingsNode(widget);
-      const body = additions.map(([name, value]) => `<b:widget-setting name='${name}'>${escapeText(value)}</b:widget-setting>`);
+      const body = additions.map(([name,value])=>'<b:widget-setting name="'+name+'">'+escapeText(value)+'</b:widget-setting>');
       if (container) {
-        const closeAt = closeTagStart(xml, container);
-        const own = lineIndent(xml, closeAt);
-        const indent = (nodes.length ? lineIndent(xml, nodes[0].start) : '') || own + '  ';
-        const start = own ? closeAt - own.length : closeAt;
-        edits.push({ start, end: start, text: indent + body.join('\n' + indent) + '\n' + (own ? '' : '') });
+        const end=openTagEnd(xml,container);
+        if(end===container.end){
+          const tag=xml.slice(container.start,container.end).replace(/\s*\/>$/, '>');
+          edits.push({start:container.start,end:container.end,text:tag+body.join('')+'</b:widget-settings>'});
+        } else {
+          const closeAt = closeTagStart(xml, container);
+          const own = lineIndent(xml, closeAt);
+          const indent = (nodes.length ? lineIndent(xml, nodes[0].start) : '') || own + '  ';
+          const start = own ? closeAt - own.length : closeAt;
+          edits.push({ start, end: start, text: indent + body.join('\n' + indent) + '\n' });
+        }
       } else {
-        const at = openTagEnd(xml, widget);
-        edits.push({ start: at, end: at, text: '<b:widget-settings>' + body.join('') + '</b:widget-settings>' });
+        const at = openTagEnd(xml, widget),containerText='<b:widget-settings>'+body.join('')+'</b:widget-settings>';
+        if(at===widget.end){
+          const tag=xml.slice(widget.start,at).replace(/\s*\/>$/, '>');
+          edits.push({start:widget.start,end:at,text:tag+containerText+'</b:widget>'});
+        }else edits.push({ start: at, end: at, text: containerText });
       }
     }
   }
@@ -284,7 +307,8 @@ export function applyLayout(original, request) {
     const same = section.widgets.length === expected.length && section.widgets.every((widget, i) => widget.id === expected[i].id
       && (expected[i].title === undefined || widget.title === expected[i].title)
       && (expected[i].visible === undefined || widget.visible === expected[i].visible)
-      && Object.entries(expected[i].settings || {}).every(([name, value]) => widget.settings.find(x => x.name === name)?.value === value));
+      && Object.entries(expected[i].settings || {}).every(([name, value]) => widget.settings.find(x => x.name === name)?.value === value)
+      && (expected[i].removeSettings||[]).every(name=>!widget.settings.some(x=>x.name===name)));
     if (!same) throw new LayoutError('Layout verification failed', 500);
   }
   return { xml: next, changed: next !== original };
@@ -299,7 +323,7 @@ function nextWidgetId(xml, type) {
 
 const ALLOWED_WIDGET_TYPES = new Set(['HTML', 'Text', 'LinkList', 'TextList', 'Image', 'Label', 'BlogArchive', 'PopularPosts', 'FeaturedPost', 'PageList', 'Profile', 'BlogSearch', 'Attribution', 'Header', 'Blog']);
 
-export function addWidget(original, { sectionId, type = 'HTML', title = '', respectConstraints = false } = {}) {
+export function addWidget(original, { sectionId, type = 'HTML', title = '', settings, visible = true, respectConstraints = false } = {}) {
   if (!ALLOWED_WIDGET_TYPES.has(type)) throw new LayoutError('Unsupported widget type: ' + type, 400);
   const initial = collect(parseXml(original));
   if (initial.problems.length) throw new LayoutError(initial.problems[0], 422);
@@ -308,7 +332,10 @@ export function addWidget(original, { sectionId, type = 'HTML', title = '', resp
   if(respectConstraints===true){const max=Number.parseInt(target.node.attributes.maxwidgets,10);if(/^(false|no)$/i.test(target.node.attributes.showaddelement||'')||(max>0&&target.widgets.length>=max))throw new LayoutError('This section cannot accept another widget',400);}
   if (typeof title !== 'string' || title.length > 200 || /[\u0000-\u001f\u007f]/.test(title)) throw new LayoutError('Invalid widget title', 400);
   const id = nextWidgetId(original, type);
-  const snippet = `<b:widget id='${id}' locked='false' title='${escapeAttribute(title, "'")}' type='${type}' visible='true'/>`;
+  if(typeof visible!=='boolean')throw new LayoutError('Invalid widget visibility');
+  const pairs=Object.entries(settings===undefined?{}:validateSettingChanges(settings));
+  const startTag="<b:widget id='"+id+"' locked='false' title='"+escapeAttribute(title,"'")+"' type='"+type+"' visible='"+String(visible)+"'";
+  const snippet=pairs.length?startTag+'><b:widget-settings>'+pairs.map(([name,value])=>'<b:widget-setting name="'+name+'">'+escapeText(value)+'</b:widget-setting>').join('')+'</b:widget-settings></b:widget>':startTag+'/>';
   const openEnd = openTagEnd(original, target.node);
   const selfClosing = openEnd === target.node.end;
   const indent = lineIndent(original, target.node.start) + '  ';

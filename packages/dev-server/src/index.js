@@ -379,7 +379,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       catch { response.writeHead(404); response.end('Not found'); }
       return;
     }
-    const module = /^\/__studio\/modules\/(feed-inspector|resource-inspector|studio-extras)\.js$/.exec(url.pathname);
+    const module = /^\/__studio\/modules\/(feed-inspector|resource-inspector|studio-extras|layout-widget-editor)\.js$/.exec(url.pathname);
     if (module) {
       if (!['GET','HEAD'].includes(request.method)) {response.writeHead(405,{Allow:'GET, HEAD'});response.end();return;}
       try {
