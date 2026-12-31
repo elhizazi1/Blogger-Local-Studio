@@ -978,8 +978,9 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 /* Expand only the layout workspace; never depend on a native fullscreen API in
    Android IDE WebViews. The existing iframe and its staged state stay mounted. */
 .layout-head-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-#layout-fullscreen{min-height:36px;padding:4px 9px;gap:6px;white-space:nowrap;font-size:12px}
-#layout-fullscreen .ic{width:19px;height:19px}
+#layout-fullscreen{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;gap:0;justify-content:center;border-radius:5px}
+#layout-fullscreen .ic{width:16px;height:16px}
+#layout-fullscreen span{display:none!important}
 html.layout-expanded,html.layout-expanded body{overflow:hidden;overscroll-behavior:none}
 html.layout-expanded .top,html.layout-expanded .tabs{visibility:hidden;pointer-events:none}
 html.layout-expanded [data-section="layout"].active{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:7px;width:100%;height:100%;height:100dvh;max-width:none;max-height:100dvh;margin:0;padding:calc(8px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border:0;border-radius:0;box-shadow:none;overflow:hidden;animation:none;background:var(--surface)}
@@ -991,30 +992,26 @@ html.layout-expanded .layout-canvas-tools,html.layout-expanded .layout-pan{displ
 html.layout-expanded .layout-canvas-scroll{flex:1 1 0;height:auto;min-height:0;max-height:none}
 html.layout-expanded #layout-board{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
 html.layout-expanded .layout-actions{position:relative;bottom:auto;inset:auto;flex:0 0 auto;margin:0;padding:4px;justify-content:center}
-html.layout-expanded .layout-actions>.btn{flex:0 1 auto;min-height:34px;padding:0 12px;font-size:12px;gap:5px;margin-inline-start:0}
+html.layout-expanded .layout-actions>.btn{flex:1 1 auto;min-height:34px;padding:0 12px;font-size:12px;gap:5px;margin-inline-start:0}
 html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 @media(max-width:720px){
   html.layout-expanded .layout-skin-pill{display:none}
   html.layout-expanded .layout-mode-bar .layout-seg{width:100%}
   html.layout-expanded .layout-head-controls{gap:5px}
-  html.layout-expanded #layout-fullscreen{padding:4px 7px;width:36px;min-width:36px;justify-content:center}
-  html.layout-expanded #layout-fullscreen span{display:none}
   /* Compact the chrome only; the layout canvas is the focus on a small screen. */
   [data-section="layout"]>.panel-head .layout-head-controls{gap:5px}
-  [data-section="layout"] #layout-fullscreen{min-height:32px;padding-inline:7px;font-size:11px}
   [data-section="layout"] .layout-mode-bar{gap:5px;margin-bottom:8px}
   [data-section="layout"] .layout-seg{width:auto;max-width:100%;display:inline-grid;grid-template-columns:max-content max-content;padding:2px;gap:2px}
   [data-section="layout"] .layout-seg button{min-height:30px;padding:0 9px;font-size:11px}
   [data-section="layout"] .layout-canvas-tools .btn{min-height:32px;padding:3px 8px;font-size:11px}
   [data-section="layout"] .layout-zoom-group .btn{padding:0;width:32px;font-size:16px}
   [data-section="layout"] .layout-actions{justify-content:center;gap:5px;padding:4px}
-  [data-section="layout"] .layout-actions>.btn{flex:0 1 auto;min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap;gap:4px}
+  [data-section="layout"] .layout-actions>.btn{flex:1 1 auto;min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap;gap:4px}
   [data-section="layout"] .layout-actions>.btn .ic{width:15px;height:15px}
   html.layout-expanded [data-section="layout"].active{padding:calc(5px + env(safe-area-inset-top,0px)) max(5px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));gap:4px}
   html.layout-expanded [data-section="layout"]>.panel-head{padding-bottom:4px}
   html.layout-expanded .layout-mode-bar{margin:0;justify-content:flex-start}
   html.layout-expanded .layout-mode-bar .layout-seg{width:auto}
-  html.layout-expanded #layout-fullscreen{width:32px;min-width:32px;padding:3px}
   html.layout-expanded .layout-actions{padding:3px}
   html.layout-expanded [data-section="layout"] .layout-actions>.btn{padding-inline:9px;font-size:11px;gap:4px}
 }

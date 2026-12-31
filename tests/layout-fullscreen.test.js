@@ -42,4 +42,6 @@ test('cannot expand a hidden layout tab; scoped CSS leaves its sticky action con
   assert.match(html,/html\.layout-expanded \.layout-actions\{position:relative;bottom:auto;/);
   assert.match(html,/id="layout-fullscreen"[^>]*aria-pressed="false"/);
   assert.match(html,/html\.layout-expanded \.layout-mode-bar\{display:none!important\}/);
+  assert.match(html,/#layout-fullscreen\{width:28px;height:28px;min-width:28px;min-height:28px;/);
+  assert.match(html,/html\.layout-expanded \.layout-actions>\.btn\{flex:1 1 auto;min-height:34px;/);
 });
