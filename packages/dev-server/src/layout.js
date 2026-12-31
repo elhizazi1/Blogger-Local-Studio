@@ -539,14 +539,14 @@ export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', l
   const renderWidgetBox = w => {
     const id = w.attributes.id || '', type = w.attributes.type || 'Widget', locked = w.attributes.locked === 'true', hidden = w.attributes.visible === 'false';
     const cls = ['bls-widget','draggable-widget','widget',type,locked?'is-locked':'',hidden?'is-hidden':''].filter(Boolean).join(' ');
-    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'">'+escapeCanvas(type+' · '+id)+'</div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
+    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'"><bdi dir="ltr">'+escapeCanvas(type)+'</bdi> · <bdi dir="ltr">'+escapeCanvas(id)+'</bdi></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
   };
   const renderSectionBox = s => {
     const id=s.attributes.id||'',extraCls=safeAttr(s.attributes.class||''),name=s.attributes.name||id||'Section';
     const widgets=(s.children||[]).filter(c=>c.type==='element'&&c.name==='b:widget');
     const max=Number.parseInt(s.attributes.maxwidgets,10),closed=/^(false|no)$/i.test(s.attributes.showaddelement||'')||(max>0&&widgets.length>=max);
     const add=action('add',id,words.add,closed?'disabled':'');
-    return '<div class="section bls-section'+(extraCls?' '+extraCls:'')+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-section="'+escapeCanvas(id)+'"><div class="bls-sec-inner" dir="'+(uiDirection==='rtl'?'rtl':'ltr')+'"><h4 class="bls-sec-head"><strong class="bls-sec-title" dir="auto">'+escapeCanvas(name)+'</strong>'+(name!==id?'<code>'+escapeCanvas(id)+'</code>':'')+'</h4><div class="bls-sec-widgets">'+widgets.map(renderWidgetBox).join('')+'<div class="bls-empty"'+(widgets.length||(!closed&&add)?' hidden':'')+'>'+escapeCanvas(words.empty)+'</div></div>'+(add||'')+'</div></div>';
+    return '<div class="section bls-section'+(extraCls?' '+extraCls:'')+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-section="'+escapeCanvas(id)+'"><div class="bls-sec-inner" dir="'+(uiDirection==='rtl'?'rtl':'ltr')+'"><h4 class="bls-sec-head"><strong class="bls-sec-title" dir="auto">'+escapeCanvas(name)+'</strong>'+(name!==id?'<code dir="ltr">'+escapeCanvas(id)+'</code>':'')+'</h4><div class="bls-sec-widgets">'+widgets.map(renderWidgetBox).join('')+'<div class="bls-empty"'+(widgets.length||(!closed&&add)?' hidden':'')+'>'+escapeCanvas(words.empty)+'</div></div>'+(add||'')+'</div></div>';
   };
   const walk = node => {
     if (!hasSection(node)) return '';
@@ -638,8 +638,8 @@ html body#layout::-webkit-scrollbar-thumb{background:var(--bls-line)!important;b
 html body#layout .bls-widget{box-sizing:border-box!important;align-items:center!important;flex-wrap:nowrap!important;gap:7px!important;min-width:0!important;overflow:hidden!important}
 html body#layout .bls-widget .widget-content{flex:1 1 0!important;min-width:0!important;overflow:hidden!important}
 html body#layout .bls-widget .bls-wt{min-width:0;align-items:flex-start;gap:4px}
-html body#layout .bls-widget .bls-wt strong{min-width:0;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
-html body#layout .bls-widget .bls-wm{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.25;white-space:nowrap;text-align:left}
+html body#layout .bls-widget .bls-wt strong{unicode-bidi:isolate;min-width:0;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+html body#layout .bls-widget .bls-wm{unicode-bidi:isolate;display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.25;white-space:nowrap;text-align:left}
 html body#layout .bls-sec-inner[dir=rtl] .bls-wm{text-align:right}
 html body#layout .bls-lock{display:grid;place-items:center;flex:0 0 16px;height:16px;color:var(--bls-muted)}
 html body#layout .bls-lock svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

@@ -98,6 +98,17 @@ export function validateWidgetDraft(w,original=null) {
   const titleOk=w.title===original?.title||(typeof w.title==='string'&&w.title.length<=200&&!/[\u0000-\u001f\u007f]/.test(w.title));
   return titleOk&&(w.settings||[]).every(s=>previous.get(s.name)===s.value||(typeof s.value==='string'&&s.value.length<=20000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s.value)));
 }
+// Direction is a rendering hint, not a modification of the stored value.
+// Known technical fields are always LTR even when a URL includes Arabic.
+// Unstructured values may be prose or configuration, so detect only clear
+// technical syntax and otherwise let the browser choose the first strong text.
+export function widgetValueDirection(name,value='',type=''){
+  if(/^(?:url|displayUrl|sourceUrl|link|href|src|date|time|timezone|displayHeight|displayWidth|sectionWidth|numItemsToShow|numItemsToDisplay)$/i.test(name))return 'ltr';
+  if(type==='HTML'&&name==='content')return 'ltr';
+  const text=String(value).trim();
+  if(/^(?:[a-z][a-z0-9+.-]*:\/\/|(?:mailto|tel|data):|\/\/|\/|#|<[/!?a-z]|(?:GMT|UTC)[+-]\d|\d{4}-\d{2}-\d{2}(?:$|[T ])|\d{1,2}:\d{2}(?::\d{2})?$)/i.test(text))return 'ltr';
+  return 'auto';
+}
 export function buildWidgetFields(widget,{h,icon,t,onChange,adding=false}){
   const wrap=h('div',{class:'widget-config-fields'});
   const unique=new Set((widget.settings||[]).map(s=>s.name));
@@ -107,7 +118,7 @@ export function buildWidgetFields(widget,{h,icon,t,onChange,adding=false}){
   const find=name=>widget.settings.find(s=>s.name===name);
   const field=(name,label,kind,defaultValue='',raw=false)=>{
     const initial=find(name)?.value??defaultValue;let control;
-    const id='widget-field-'+name;
+    const id='widget-field-'+name,direction=kind==='number'?'ltr':widgetValueDirection(name,initial,widget.type);
     if(kind===BOOL){
       control=h('input',{id,type:'checkbox','data-setting-name':name});
       control.checked=initial==='true';
@@ -117,12 +128,12 @@ export function buildWidgetFields(widget,{h,icon,t,onChange,adding=false}){
     if(Array.isArray(kind)){
       const options=kind.includes(initial)?kind:[initial,...kind];control=h('select',{id,'data-setting-name':name},options.map(o=>h('option',{value:o,text:optionLabels[o]||o})));control.value=initial;
     }else if(kind==='textarea'){
-      control=h('textarea',{id,'data-setting-name':name,rows:Math.min(9,Math.max(3,initial.split('\n').length+1)),dir:'auto',maxlength:'20000'});control.value=initial;
+      control=h('textarea',{id,'data-setting-name':name,rows:Math.min(9,Math.max(3,initial.split('\n').length+1)),dir:direction,maxlength:'20000'});control.value=initial;
     }else{
-      control=h('input',{id,'data-setting-name':name,type:kind==='number'?'number':'text',dir:'auto',maxlength:'20000',inputmode:kind==='number'?'numeric':null});control.value=initial;
+      control=h('input',{id,'data-setting-name':name,type:kind==='number'?'number':'text',dir:direction,maxlength:'20000',inputmode:kind==='number'?'numeric':null});control.value=initial;
     }
-    control.addEventListener('input',()=>{updateSetting(widget,name,control.value);onChange();});control.addEventListener('change',()=>{updateSetting(widget,name,control.value);onChange();});
-    return h('div',{class:'widget-config-field'},h('label',{for:id},h('span',{text:label}),raw&&h('code',{text:name})),control);
+    control.addEventListener('input',()=>{if(control.tagName!=='SELECT')control.dir=kind==='number'?'ltr':widgetValueDirection(name,control.value,widget.type);updateSetting(widget,name,control.value);onChange();});control.addEventListener('change',()=>{updateSetting(widget,name,control.value);onChange();});
+    return h('div',{class:'widget-config-field'},h('label',{for:id},h('span',{text:label,dir:raw?'ltr':null,'data-no-i18n':raw?true:null}),raw&&h('code',{text:name,dir:'ltr','data-no-i18n':true})),control);
   };
   const primary=definitions[widget.type]||[],handled=new Set();
   for(let [name,label,kind,def] of primary){
@@ -148,7 +159,7 @@ export function buildWidgetFields(widget,{h,icon,t,onChange,adding=false}){
         const title=widget.type==='LinkList'?row.text:row.item,target=widget.type==='LinkList'?row.link:null;
         const button=(action,label,symbol,disabled,fn)=>h('button',{type:'button',class:'mini','data-row-action':action,'aria-label':label,title:label,disabled,onclick:fn},icon(symbol));
         const item=h('div',{class:'widget-link-row','data-row-index':index});
-        const name=h('div',{class:'widget-link-summary'},h('strong',{text:title||'عنصر بدون اسم',dir:'auto','data-no-i18n':title?true:null}),target!==null&&target!==undefined&&h('small',{text:target,dir:'auto','data-no-i18n':true}));
+        const name=h('div',{class:'widget-link-summary'},h('strong',{text:title||'عنصر بدون اسم',dir:'auto','data-no-i18n':title?true:null}),target!==null&&target!==undefined&&h('small',{text:target,dir:widgetValueDirection('target',target,widget.type),'data-no-i18n':true}));
         const actions=h('div',{class:'widget-link-actions'},
           button('up','نقل لأعلى','up',index===0,()=>{[localRows[index-1],localRows[index]]=[localRows[index],localRows[index-1]];editing=-1;applyRows();draw();}),
           button('down','نقل لأسفل','down',index===localRows.length-1,()=>{[localRows[index+1],localRows[index]]=[localRows[index],localRows[index+1]];editing=-1;applyRows();draw();}),
@@ -157,10 +168,10 @@ export function buildWidgetFields(widget,{h,icon,t,onChange,adding=false}){
         item.append(h('div',{class:'widget-link-line'},name,actions));
         if(editing===index){
           const nameField=h('input',{id:'widget-row-name-'+index,type:'text',dir:'auto',maxlength:'20000',value:title||'','aria-label':'اسم العنصر'});
-          const targetField=widget.type==='LinkList'?h('input',{id:'widget-row-target-'+index,type:'text',dir:'auto',maxlength:'20000',value:target||'','aria-label':'رابط أو قيمة'}):null;
+          const targetField=widget.type==='LinkList'?h('input',{id:'widget-row-target-'+index,type:'text',dir:widgetValueDirection('target',target||'',widget.type),maxlength:'20000',value:target||'','aria-label':'رابط أو قيمة'}):null;
           // Changes are already modal-local: applying the whole dialog will include them.
           nameField.addEventListener('input',()=>{if(widget.type==='LinkList')row.text=nameField.value;else row.item=nameField.value;applyRows();name.querySelector('strong').textContent=nameField.value||t('عنصر بدون اسم');});
-          targetField?.addEventListener('input',()=>{row.link=targetField.value;applyRows();});
+          targetField?.addEventListener('input',()=>{targetField.dir=widgetValueDirection('target',targetField.value,widget.type);row.link=targetField.value;applyRows();const summary=name.querySelector('small');if(summary){summary.textContent=row.link;summary.dir=targetField.dir;}});
           const fields=h('div',{class:'widget-link-edit'},h('label',{for:nameField.id,text:'اسم العنصر'}),nameField,targetField&&h('label',{for:targetField.id,text:'رابط أو قيمة'}),targetField,h('button',{type:'button',class:'btn widget-row-done',text:'تم',onclick:()=>{editing=-1;draw();}}));
           item.append(fields);
         }

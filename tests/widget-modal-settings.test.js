@@ -51,3 +51,16 @@ test('typed add stores fields and visibility atomically, while existing empty wi
   const widget=widgets(added.xml).at(-1);assert.equal(widget.title,'New image');assert.equal(widget.visible,false);assert.deepEqual(map(widget),map(draft));
   assert.throws(()=>addWidget(sample,{sectionId:'s',type:'Image',settings:{caption:5}}),/Invalid widget setting/);
 });
+
+test('widget editor directions distinguish URLs, XML, numeric settings and natural-language values',async()=>{
+ const {widgetValueDirection}=await import('../apps/modules/layout-widget-editor.js');
+ assert.equal(widgetValueDirection('displayUrl','https://example.test/عربي'),'ltr');
+ assert.equal(widgetValueDirection('target','https://example.test/عربي?q=نص'),'ltr');
+ assert.equal(widgetValueDirection('target','/صفحة-اختبار'),'ltr');
+ assert.equal(widgetValueDirection('target','2026-12-31'),'ltr');
+ assert.equal(widgetValueDirection('target','GMT+5:30'),'ltr');
+ assert.equal(widgetValueDirection('content','<div>مرحبا</div>','HTML'),'ltr');
+ assert.equal(widgetValueDirection('caption','صورة English'),'auto');
+ assert.equal(widgetValueDirection('target','قيمة مخصصة غير رابط'),'auto');
+ assert.equal(widgetValueDirection('target','custom value'),'auto');
+});

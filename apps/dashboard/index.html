@@ -956,6 +956,8 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 .layout-add-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
 .layout-add-head h3{margin:0;font-size:17px}.layout-add-head .mini{flex:0 0 auto}
 #layout-widget-subtitle{margin:3px 0 0;font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+#layout-widget-subtitle bdi,#layout-board [dir],#layout-widget-modal-body [dir]{unicode-bidi:isolate}
+#layout-widget-modal-body textarea[dir="auto"]{unicode-bidi:plaintext}
 #layout-widget-modal-body{overflow:auto;min-height:0;padding:14px 16px;overscroll-behavior:contain;display:grid;gap:12px}
 #layout-widget-modal-body h4{margin:0;font-size:13px;color:var(--fg)}
 #layout-widget-modal-status{margin:0;padding:9px 16px;background:var(--warn-soft);color:var(--warn);border-block-start:1px solid var(--line);font-size:12px;line-height:1.45;overflow-wrap:anywhere;flex:0 0 auto}#layout-widget-modal-status[data-tone=error]{background:var(--danger-soft);color:var(--danger)}
@@ -2188,13 +2190,13 @@ function dropPosition(list,y){const items=[...list.querySelectorAll(':scope > .w
 function renderWidget(section,w,index){
   const movable=canMoveWidget(w),targets=layout.sections.filter(s=>s!==section&&canAccept(s,section)),label=WIDGET_LABELS[w.type]||w.type||'أداة';
   const li=h('li',{class:'w'+(w.visible?'':' is-hidden'),'data-widget-id':w.id});
-  const titleEl=h('strong',{class:'w-title'+(w.title?'':' dim'),text:w.title||label});
+  const titleEl=h('strong',{class:'w-title'+(w.title?'':' dim'),dir:'auto','data-no-i18n':w.title?true:null,text:w.title||label});
   const grip=h('span',{class:'grip',draggable:movable?'true':null,title:movable?'اسحب لإعادة الترتيب':'أداة مقفلة في Blogger'},icon(movable?'grip':'lock'));
   grip.addEventListener('dragstart',e=>{dragId=w.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',w.id);try{e.dataTransfer.setDragImage(li,24,24);}catch(_){}li.classList.add('dragging');});
   grip.addEventListener('dragend',()=>{dragId=null;li.classList.remove('dragging');clearDropMarks();});
-  li.append(h('div',{class:'w-main'},grip,h('div',{class:'w-text'},titleEl,h('small',{},h('code',{text:w.type}),' · ',h('code',{text:w.id})),h('div',{class:'badges'},
+  li.append(h('div',{class:'w-main'},grip,h('div',{class:'w-text'},titleEl,h('small',{dir:'ltr','data-no-i18n':true},h('code',{dir:'ltr',text:w.type}),' · ',h('code',{dir:'ltr',text:w.id})),h('div',{class:'badges'},
     w.locked&&h('span',{class:'badge muted',title:'أداة مقفلة في Blogger'},icon('lock'),'مقفلة'),!w.visible&&h('span',{class:'badge warn'},icon('eye-off'),'مخفية'),w.conditional&&h('span',{class:'badge muted',title:'تظهر بشرط في القالب (cond)'},'مشروطة')))));
-  const select=h('select',{class:'w-move','aria-label':'نقل إلى قسم آخر',disabled:!movable||!targets.length},h('option',{value:'',text:targets.length?'نقل إلى قسم…':'لا أقسام متاحة'}),targets.map(s=>h('option',{value:s.id,text:s.name})));
+  const select=h('select',{class:'w-move','aria-label':'نقل إلى قسم آخر',disabled:!movable||!targets.length},h('option',{value:'',text:targets.length?'نقل إلى قسم…':'لا أقسام متاحة'}),targets.map(s=>h('option',{value:s.id,text:s.name,dir:'auto','data-no-i18n':true})));
   select.addEventListener('change',()=>{if(select.value)moveWidget(w.id,select.value,layout.sections.find(s=>s.id===select.value).widgets.length);});
   li.append(h('div',{class:'w-actions'},
     h('button',{type:'button',class:'mini','aria-label':'نقل لأعلى',title:'نقل لأعلى',disabled:!movable||index===0,onclick:()=>moveWidget(w.id,section.id,index-1)},icon('up')),
@@ -2211,7 +2213,7 @@ function renderSection(section){
   list.addEventListener('dragover',e=>{if(!dragId)return;const from=findWidget(dragId);if(!from||!canAccept(section,from.section))return;e.preventDefault();e.dataTransfer.dropEffect='move';const pos=dropPosition(list,e.clientY);clearDropMarks();list.classList.add('drop-ok');pos.el?.classList.add(pos.where==='before'?'drop-before':'drop-after');});
   list.addEventListener('dragleave',e=>{if(!list.contains(e.relatedTarget))clearDropMarks();});
   list.addEventListener('drop',e=>{if(!dragId)return;e.preventDefault();const id=dragId,pos=dropPosition(list,e.clientY);dragId=null;clearDropMarks();moveWidget(id,section.id,pos.index);});
-  const heading=h('summary',{class:'lsec-head'},h('div',{},h('h3',{text:section.name}),section.name!==section.id&&h('code',{text:section.id})),
+  const heading=h('summary',{class:'lsec-head'},h('div',{},h('h3',{text:section.name,dir:'auto','data-no-i18n':true}),section.name!==section.id&&h('code',{text:section.id,dir:'ltr','data-no-i18n':true})),
     h('div',{class:'badges'},h('span',{class:'badge',text:countLabel(section.widgets.length)}),!section.showAddElement&&h('span',{class:'badge muted',title:'Blogger لا يقبل إضافة أدوات إلى هذا القسم'},'مغلق'),section.maxWidgets&&h('span',{class:'badge muted',text:'حد أقصى '+section.maxWidgets})));
   const open=layoutSectionsOpen.has(section.id)?layoutSectionsOpen.get(section.id):(!matchMedia('(max-width:720px)').matches||section===layout.sections[0]);
   const article=h('details',{class:'lsec','data-layout-section':section.id,open},heading,list);
@@ -2329,7 +2331,11 @@ function closeWidgetDialog(){if(!layoutBusy)addDialog.close();}
 byId('layout-add-close').addEventListener('click',closeWidgetDialog);
 addDialog.addEventListener('cancel',event=>{if(layoutBusy)event.preventDefault();});
 addDialog.addEventListener('close',()=>{if(addDialog.open)return;widgetModal=null;delete addDialog.dataset.mode;modalBody.replaceChildren();modalFooter.replaceChildren();});
-function setWidgetModalHead(title,subtitle){clearModalStatus();byId('layout-add-heading').textContent=widgetT(title);byId('layout-widget-subtitle').textContent=subtitle;}
+function setWidgetModalHead(title,parts){
+  clearModalStatus();byId('layout-add-heading').textContent=widgetT(title);
+  const entries=typeof parts==='string'?[{text:parts,dir:'auto',raw:true}]:parts.filter(p=>p?.text);
+  byId('layout-widget-subtitle').replaceChildren(...entries.flatMap((part,i)=>[i?' · ':null,h('bdi',{dir:part.dir||'auto',text:part.raw?part.text:widgetT(part.text),'data-no-i18n':part.raw?true:null})].filter(Boolean)));
+}
 function makeModalButton(text,attrs={},symbol){return h('button',{type:'button',class:'btn',...attrs},symbol&&icon(symbol),h('span',{text}));}
 function drawWidgetCatalog(){
   if(!widgetModal||!widgetEditorModule)return;
@@ -2349,7 +2355,7 @@ function drawWidgetCatalog(){
 }
 function drawWidgetConfiguration(){
   const session=widgetModal,w=session.widget,adding=session.mode==='add',module=widgetEditorModule;addDialog.dataset.mode=session.mode;
-  setWidgetModalHead(adding?'إعداد الأداة الجديدة':'إعدادات الأداة',[widgetT(WIDGET_LABELS[w.type]||w.type),adding?layout.sections.find(s=>s.id===session.sectionId)?.name:w.id].filter(Boolean).join(' · '));
+  setWidgetModalHead(adding?'إعداد الأداة الجديدة':'إعدادات الأداة',[{text:WIDGET_LABELS[w.type]||w.type,dir:WIDGET_LABELS[w.type]?(document.documentElement.dir==='rtl'?'rtl':'ltr'):'ltr',raw:!WIDGET_LABELS[w.type]},{text:adding?layout.sections.find(s=>s.id===session.sectionId)?.name:w.id,dir:adding?'auto':'ltr',raw:true}]);
   const title=h('input',{id:adding?'layout-add-title':'wt-'+w.id,type:'text',value:w.title,maxlength:'200',dir:'auto','aria-label':'عنوان الأداة'});
   const visible=h('input',{id:'layout-widget-visible',type:'checkbox'});visible.checked=w.visible;
   title.addEventListener('input',()=>{w.title=title.value;});visible.addEventListener('change',()=>{w.visible=visible.checked;});
