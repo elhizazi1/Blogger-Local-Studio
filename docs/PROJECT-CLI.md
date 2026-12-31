@@ -12,7 +12,11 @@ npm install -g ./blogger-local-studio-1.0.0.tgz
 
 The local package has no external dependencies. `bls --version` identifies the installed release. Use your user-writable npm prefix. A system-wide Linux prefix may require administrator access; use a user-owned npm prefix instead. Termux normally uses its own writable prefix.
 
-Use the package's trusted release URL when published if the archive cannot be accessed by a file picker. A local install does not publish anything to npm or Blogger.
+Download the tarball from [GitHub Releases](https://github.com/elhizazi1/Blogger-Local-Studio/releases), which does not require registry authentication. A local install does not publish anything to npm or Blogger.
+
+### GitHub Packages (authenticated alternative)
+
+For users who already use GitHub Packages, configure the `@elhizazi1` scope for `https://npm.pkg.github.com`, authenticate with a classic personal access token that has `read:packages`, and install `@elhizazi1/blogger-local-studio@1.0.0`. Do not paste your token into a shared project or repository. Follow [GitHub’s npm registry instructions](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). The direct release tarball is recommended for anonymous installation.
 
 ## Existing theme
 

@@ -20,6 +20,6 @@ Google OAuth Testing mode allows only listed test accounts. Before offering sign
 
 ## Release artifacts
 
-Distribute the clean source ZIP and the npm tarball through the intended release channel. A local tarball can be installed with npm without publishing the package to the public registry. The package is currently marked private to prevent an accidental registry publication; maintainers may change this deliberately if they intend to publish to npm, after checking name ownership and the public release requirements.
+Distribute the clean source ZIP and the npm tarball through the intended release channel. A local tarball can be installed with npm without publishing the package to the public registry. The source package remains private to prevent accidental npmjs publication. The release workflow prepares a separate, scoped `@elhizazi1/blogger-local-studio` tarball with GitHub’s npm registry as its only publish target, after rechecking the published stable release and tests. Review package visibility in GitHub Packages after initial publication. The direct release tarball is available without registry authentication.
 
 Include the license and third-party notices. Preserve the original Studio sample templates and SDK example. Do not inadvertently ship the user's active theme, imported content, plugin-library files, tokens, backups, or private configuration.

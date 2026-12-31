@@ -1108,6 +1108,10 @@
     "editor.searchNext": "Next match",
     "editor.searchNone": "No matching results",
     "editor.searchResults": "Search results",
-    "blogThemeImport.selectedBlog": "Selected blog:"
+    "blogThemeImport.selectedBlog": "Selected blog:",
+    "editor.highlight": "Syntax highlighting",
+    "editor.highlightShort": "Highlight",
+    "editor.highlightLimit": "This template is too large to highlight; editing remains available.",
+    "editor.highlightLayout": "Highlighting could not align in this view; editing remains available."
   }
 }

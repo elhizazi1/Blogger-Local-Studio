@@ -41,3 +41,5 @@
 - Add literal tag/text search to the live XML editor, exact match selection, previous/next navigation, and a result count without changing the XML or go-to-line controls. Remove the obsolete direct backup URL that returns HTTP 404.
 
 Known limitations: the local engine cannot reproduce all proprietary Blogger-hosted features. Google OAuth integration requires an online connection and access permitted by the app’s Google OAuth audience settings.
+
+- Add local, dependency-free syntax highlighting for XML and explicit CSS/JavaScript regions, with a toggle, native text editing, a buffered viewport color window for large templates, and a clearly indicated plain-text fallback for exceptionally large or incompatible layouts.

@@ -1108,6 +1108,10 @@
     "editor.searchNext": "النتيجة التالية",
     "editor.searchNone": "لا توجد نتائج مطابقة",
     "editor.searchResults": "نتائج البحث",
-    "blogThemeImport.selectedBlog": "المدونة المختارة:"
+    "blogThemeImport.selectedBlog": "المدونة المختارة:",
+    "editor.highlight": "تلوين الكود",
+    "editor.highlightShort": "تلوين",
+    "editor.highlightLimit": "القالب كبير جداً للتلوين؛ يبقى التحرير متاحاً.",
+    "editor.highlightLayout": "تعذر محاذاة التلوين في هذا العرض؛ يبقى التحرير متاحاً."
   }
 }

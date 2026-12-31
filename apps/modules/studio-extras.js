@@ -115,6 +115,78 @@ function card(title, bodyNodes, { id, group = 'all', badge, icon: iconName, acce
   ]);
 }
 
+// Visual lexer only: the textarea remains the source of truth. All emitted
+// token values are exact slices of the original string, never interpreted HTML.
+export const STUDIO_HIGHLIGHT_TOKEN_LIMIT=350_000;
+export function tokenizeStudioXml(source, { maxChars=2_000_000, maxTokens=STUDIO_HIGHLIGHT_TOKEN_LIMIT }={}) {
+  if(typeof source!=='string'||source.length>maxChars)return null;
+  const out=[];
+  const emit=(kind,text)=>{
+    if(!text)return;
+    const previous=out[out.length-1];
+    if(previous?.kind===kind)previous.text+=text;
+    else{if(out.length>=maxTokens)throw new RangeError('Highlight limit');out.push({kind,text});}
+  };
+  const css=/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"?|'(?:\\[\s\S]|[^'\\])*'?|@[\w-]+|#[\da-fA-F]{3,8}\b|(?:\d*\.\d+|\d+)(?:[a-zA-Z%]+)?|(?:--)?[A-Za-z_-][\w-]*(?=\s*:)|[{}:;(),]/g;
+  const js=/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"?|'(?:\\[\s\S]|[^'\\])*'?|`(?:\\[\s\S]|[^`\\])*`?|\b(?:const|let|var|function|return|if|else|for|while|switch|case|break|continue|new|class|extends|try|catch|finally|throw|async|await|import|export|default|true|false|null|undefined|typeof|instanceof|this|in|of)\b|\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?)\b|[{}()[\];,.=+*%-]/g;
+  const entities=/&(?:#x[\da-fA-F]+|#\d+|[A-Za-z][\w.-]*);/g;
+  const scanned=(value,re,kind)=>{
+    re.lastIndex=0;let previous=0,match;
+    while((match=re.exec(value))!==null){emit('plain',value.slice(previous,match.index));emit(kind(match[0]),match[0]);previous=re.lastIndex;}
+    emit('plain',value.slice(previous));
+  };
+  const embedded=(value,mode)=>mode==='css'?scanned(value,css,token=>token.startsWith('/*')?'comment':/^["']/.test(token)?'string':token[0]==='@'?'keyword':/^[#\d.]/.test(token)?'number':/^[{}:;(),]$/.test(token)?'punctuation':'property'):
+    mode==='js'?scanned(value,js,token=>token.startsWith('//')||token.startsWith('/*')?'comment':/^["'`]/.test(token)?'string':/^\d/.test(token)?'number':/^[A-Za-z]/.test(token)?'keyword':'punctuation'):
+    emit('cdata',value);
+  const finishTag=start=>{
+    let q='';
+    for(let j=start;j<source.length;j++){
+      const c=source[j];if(q){if(q===c)q='';}else if(c==='"'||c==="'")q=c;else if(c==='>')return j+1;
+    }
+    return source.length;
+  };
+  const tagTokens=(value)=>{
+    const head=/^(<\/?\??)([\w:.-]+)/.exec(value);
+    if(!head){emit('declaration',value);return;}
+    emit('punctuation',head[1]);emit('tag',head[2]);
+    const regex=/"[^"]*"?|'[^']*'?|[\w:.-]+|\s+|[\s\S]/g;regex.lastIndex=head[0].length;
+    let m;
+    while((m=regex.exec(value))!==null){const word=m[0];emit(/^["']/.test(word)?'string':/^\s+$/.test(word)?'plain':/^[\w:.-]+$/.test(word)?'attribute':'punctuation',word);}
+  };
+  const regions={'b:skin':'css','b:template-skin':'css',style:'css',script:'js'};
+  const endOf=(needle,start)=>{const end=source.indexOf(needle,start);return end<0?source.length:end+needle.length;};
+  // Case-folding can change UTF-16 length; use exact source regex for closes
+  // instead of indexes into a transformed string.
+  let i=0,region=null;
+  try{
+    while(i<source.length){
+      if(region){
+        const closeRe=new RegExp('</'+region+'\\s*>','gi');closeRe.lastIndex=i;
+        const close=closeRe.exec(source),end=close?close.index:source.length;
+        const cdata=source.indexOf('<![CDATA[',i);
+        if(cdata>=0&&cdata<end){
+          embedded(source.slice(i,cdata),regions[region]);emit('declaration','<![CDATA[');
+          const cEnd=source.indexOf(']]>',cdata+9),finish=cEnd<0?source.length:cEnd;
+          embedded(source.slice(cdata+9,finish),regions[region]);if(cEnd>=0){emit('declaration',']]>');i=cEnd+3;}else i=source.length;
+          continue;
+        }
+        embedded(source.slice(i,end),regions[region]);i=end;region=null;if(i>=source.length)break;
+      }
+      if(source.startsWith('<!--',i)){const end=endOf('-->',i+4);emit('comment',source.slice(i,end));i=end;continue;}
+      if(source.startsWith('<![CDATA[',i)){const end=source.indexOf(']]>',i+9);emit('declaration','<![CDATA[');emit('cdata',source.slice(i+9,end<0?source.length:end));if(end>=0)emit('declaration',']]>');i=end<0?source.length:end+3;continue;}
+      if(source.startsWith('<?',i)||source.startsWith('<!',i)){const end=source.startsWith('<?',i)?endOf('?>',i+2):finishTag(i+2);emit('declaration',source.slice(i,end));i=end;continue;}
+      if(source[i]==='<'){
+        const m=/^<\/?([A-Za-z_][\w:.-]*)/.exec(source.slice(i,i+256));
+        if(m){const end=finishTag(i+1),value=source.slice(i,end);tagTokens(value);const name=m[1].toLowerCase();if(!value.startsWith('</')&&!/\/\s*>$/.test(value)&&regions[name])region=name;i=end;continue;}
+        emit('plain','<');i++;continue;
+      }
+      let end=source.indexOf('<',i);if(end<0)end=source.length;
+      scanned(source.slice(i,end),entities,()=> 'entity');i=end;
+    }
+    return out;
+  }catch(e){if(e instanceof RangeError)return null;throw e;}
+}
+
 function jumpToLine(textarea, lineNumber, offsets) {
   const line = Math.max(1, Number(lineNumber) || 1);
   const lines = textarea.value.split('\n');
@@ -321,7 +393,100 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const lineGutter = el('div', { 'aria-hidden': 'true', class: 'tools-gutter', dir: 'ltr' }, ['1']);
   const xmlArea = el('textarea', { rows: 16, dir: 'ltr', spellcheck: 'false', wrap: 'off', 'aria-label': 'محرّر XML' });
   const xmlErrorBadge = el('span', { class: 'tools-badge', 'data-tone': 'error', style: 'display:none' });
-  const editorFrame = el('div', { class: 'tools-editor', dir: 'ltr', 'data-wrap': 'false' }, [lineGutter, xmlArea]);
+  const codeColor=el('pre',{class:'tools-code-color','aria-hidden':'true','data-no-i18n-text':'',dir:'ltr'});
+  const codeWrap=el('div',{class:'tools-code-wrap'},[codeColor,xmlArea]);
+  const editorFrame = el('div', { class: 'tools-editor', dir: 'ltr', 'data-wrap': 'false' }, [lineGutter, codeWrap]);
+  // Keep the entire source as text, but color only the visible lines plus a
+  // buffer. Commercial-sized themes can have >100k lexical tokens; creating
+  // that many DOM nodes on a phone is unnecessarily expensive.
+  let highlightedValue=null, highlightFrame=0, paintFrame=0, composing=false, highlightingEnabled=true;
+  let colorTokens=null,colorStarts=[],colorLines=[],colorWindow='',colorText=null;
+  const highlightStatus=el('span',{class:'tools-editor-highlight-status',role:'status',hidden:true});
+  const colorKinds=['tag','attribute','property','string','comment','declaration','entity','keyword','number','punctuation','cdata'];
+  const customHighlights=typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function';
+  try{highlightingEnabled=localStorage.getItem('studio.xml.highlight')!=='false';}catch{}
+  const clearColorRanges=()=>{if(customHighlights)for(const kind of colorKinds)CSS.highlights.delete('bls-xml-'+kind);};
+  const highlightState=(state)=>{
+    editorFrame.dataset.highlight=String(state==='ready');editorFrame.dataset.highlightState=state;
+    highlightStatus.hidden=state!=='limit'&&state!=='layout';
+    highlightStatus.textContent=state==='limit'?t('القالب كبير جداً للتلوين؛ يبقى التحرير متاحاً.'):state==='layout'?t('تعذر محاذاة التلوين في هذا العرض؛ يبقى التحرير متاحاً.'):'';
+  };
+  const upperIndex=(values,target)=>{let lo=0,hi=values.length;while(lo<hi){const mid=(lo+hi)>>>1;if(values[mid]<=target)lo=mid+1;else hi=mid;}return Math.max(0,lo-1);};
+  const visibleColorRange=()=>{
+    const source=highlightedValue||'',step=parseFloat(getComputedStyle(xmlArea).lineHeight)||18;
+    // Wrapped line measurements are refreshed by measureWrapped; until then
+    // preserve a useful window using the current scroll fraction.
+    const at=y=>wordWrap?(lineOffsets?.length===colorLines.length?upperIndex(lineOffsets,y):Math.floor(y/Math.max(1,xmlArea.scrollHeight)*colorLines.length)):Math.floor(y/step);
+    const first=Math.min(colorLines.length-1,Math.max(0,at(xmlArea.scrollTop)-24));
+    const last=Math.min(colorLines.length,Math.max(first+1,at(xmlArea.scrollTop+xmlArea.clientHeight)+25));
+    let begin=colorLines[first]||0,end=colorLines[last]??source.length;
+    // Very long minified lines need a bounded character window, too.
+    if(end-begin>42000){
+      const closest=Math.min(colorLines.length-1,Math.max(0,at(xmlArea.scrollTop)));
+      const lineStart=colorLines[closest]||0,lineEnd=colorLines[closest+1]??source.length;
+      const approx=Math.max(1,parseFloat(getComputedStyle(xmlArea).fontSize)*.60);
+      const innerOffset=wordWrap?Math.floor(Math.max(0,xmlArea.scrollTop-(lineOffsets?.[closest]||0))/step)*Math.max(1,Math.floor(xmlArea.clientWidth/approx)):Math.floor(xmlArea.scrollLeft/approx);
+      const center=Math.min(lineEnd,lineStart+innerOffset);begin=Math.max(begin,center-16000);end=Math.min(end,center+26000);
+    }
+    return [begin,end];
+  };
+  const paintColorWindow=()=>{
+    if(!highlightingEnabled||composing||highlightedValue!==xmlArea.value||!xmlArea.clientWidth||!colorTokens)return;
+    const [begin,end]=visibleColorRange();const key=begin+':'+end;
+    if(key===colorWindow)return;colorWindow=key;
+    const colored=[];let i=upperIndex(colorStarts,begin);
+    for(;i<colorTokens.length&&colorStarts[i]<end;i++){
+      const token=colorTokens[i],from=Math.max(begin,colorStarts[i]),to=Math.min(end,colorStarts[i]+token.text.length);
+      if(token.kind!=='plain'&&to>from)colored.push({kind:token.kind,from,to});
+    }
+    if(customHighlights){
+      // CSS Custom Highlight ranges leave shaping, line wrapping and bidi
+      // entirely unchanged, unlike thousands of inline spans.
+      const groups=new Map();
+      for(const {kind,from,to} of colored){const range=document.createRange();range.setStart(colorText,from);range.setEnd(colorText,to);if(!groups.has(kind))groups.set(kind,new Highlight());groups.get(kind).add(range);}
+      clearColorRanges();for(const [kind,ranges] of groups)CSS.highlights.set('bls-xml-'+kind,ranges);
+    }else{
+      // Older Android WebViews still get a bounded span-based visible window.
+      const fragment=document.createDocumentFragment();let pos=0;
+      for(const {kind,from,to} of colored){if(from>pos)fragment.append(document.createTextNode(highlightedValue.slice(pos,from)));fragment.append(el('span',{class:'tok-'+kind,rawText:highlightedValue.slice(from,to)}));pos=to;}
+      fragment.append(document.createTextNode(highlightedValue.slice(pos)+(highlightedValue.endsWith('\n')?'\u200b':'')));codeColor.replaceChildren(fragment);
+      const step=parseFloat(getComputedStyle(xmlArea).lineHeight)||18;
+      highlightState(Math.abs(codeColor.scrollHeight-xmlArea.scrollHeight)<=step+2?'ready':'layout');
+    }
+    codeColor.scrollTop=xmlArea.scrollTop;codeColor.scrollLeft=xmlArea.scrollLeft;
+  };
+  const syncHighlightScroll=()=>{codeColor.scrollTop=xmlArea.scrollTop;codeColor.scrollLeft=xmlArea.scrollLeft;cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paintColorWindow);};
+  const syncHighlightLayout=()=>{
+    const css=getComputedStyle(xmlArea);
+    for(const property of ['fontFamily','fontSize','fontStyle','fontWeight','lineHeight','letterSpacing','wordSpacing','tabSize','whiteSpace','overflowWrap','wordBreak','textIndent','textAlign','fontKerning','fontVariantLigatures','paddingTop','paddingBottom','paddingLeft','paddingRight'])codeColor.style[property]=css[property];
+    codeColor.style.width=xmlArea.clientWidth+'px';codeColor.style.height=xmlArea.clientHeight+'px';
+    if(!highlightingEnabled||composing)highlightState('off');
+    else if(!colorTokens||highlightedValue!==xmlArea.value||!xmlArea.clientWidth){if(editorFrame.dataset.highlightState!=='limit')highlightState('pending');}
+    else{
+      colorWindow='';paintColorWindow();
+      const step=parseFloat(css.lineHeight)||18;
+      highlightState(Math.abs(codeColor.scrollHeight-xmlArea.scrollHeight)<=step+2?'ready':'layout');
+    }
+    syncHighlightScroll();
+  };
+  const updateHighlight=()=>{
+    cancelAnimationFrame(highlightFrame);cancelAnimationFrame(paintFrame);clearColorRanges();highlightState(highlightingEnabled&&!composing?'pending':'off');
+    if(!highlightingEnabled||composing)return;
+    highlightFrame=requestAnimationFrame(()=>{
+      if(!highlightingEnabled||composing)return;
+      const source=xmlArea.value,tokens=tokenizeStudioXml(source);
+      if(!tokens){highlightedValue=null;colorTokens=null;codeColor.replaceChildren();highlightState('limit');return;}
+      colorTokens=tokens;colorStarts=new Uint32Array(tokens.length);let offset=0;
+      for(let i=0;i<tokens.length;i++){colorStarts[i]=offset;offset+=tokens[i].text.length;}
+      colorLines=[0];for(let i=0;i<source.length;i++)if(source.charCodeAt(i)===10)colorLines.push(i+1);
+      colorText=document.createTextNode(source+(source.endsWith('\n')?'\u200b':''));codeColor.replaceChildren(colorText);highlightedValue=source;colorWindow='';syncHighlightLayout();
+    });
+  };
+  xmlArea.addEventListener('compositionstart',()=>{composing=true;clearColorRanges();highlightState('off');});
+  xmlArea.addEventListener('compositionend',()=>{composing=false;updateHighlight();});
+  xmlArea.addEventListener('input',updateHighlight);
+  xmlArea.addEventListener('scroll',syncHighlightScroll);
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(syncHighlightLayout).observe(xmlArea);
   const mirror = el('div', { class: 'tools-editor-mirror', 'aria-hidden': 'true', dir: 'ltr' });
   const fontOutput = el('output', { class: 'tools-editor-size', dir: 'ltr', 'aria-live': 'polite', rawText: '12px' });
   const positionOutput = el('span', { class: 'tools-editor-position', dir: 'ltr', rawText:'Ln 1 · Col 1' });
@@ -370,7 +535,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     mirror.replaceChildren(fragments);editorFrame.append(mirror);
     const numbers=document.createDocumentFragment();lineOffsets=[];let y=0;
     for(let i=0;i<mirror.children.length;i++){const row=mirror.children[i];const height=Math.max(lineHeight,row.getBoundingClientRect().height);const number=document.createElement('div');number.textContent=String(i+1);number.style.height=height+'px';numbers.append(number);lineOffsets.push(y);y+=height;}
-    mirror.remove();mirror.replaceChildren();lineGutter.replaceChildren(numbers);restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;
+    mirror.remove();mirror.replaceChildren();lineGutter.replaceChildren(numbers);restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;syncHighlightScroll();
   };
   const syncLineNumbers = () => {
     syncPosition();lineOffsets=null;clearTimeout(measureTimer);
@@ -447,14 +612,16 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const fontDown=el('button',{type:'button',class:'btn','aria-label':'تصغير خط الكود',title:'تصغير خط الكود',rawText:'A−'});
   const fontUp=el('button',{type:'button',class:'btn','aria-label':'تكبير خط الكود',title:'تكبير خط الكود',rawText:'A+'});
   const wrapIcon=svgEl('svg',{viewBox:'0 0 24 24',class:'ic','aria-hidden':'true'},[svgEl('path',{d:'M4 6h16M4 12h10a3 3 0 0 1 0 6h-3m3-3-3 3 3 3M4 18h3'})]);
-  const wrapControl=el('button',{type:'button',class:'btn editor-wrap','aria-pressed':'false'},[wrapIcon,el('span',{text:'التفاف الأسطر'})]);
+  const highlightControl=el('button',{type:'button',class:'btn editor-highlight','aria-pressed':String(highlightingEnabled),'aria-label':'تلوين الكود',title:'تلوين الكود'},[icon('code',16),el('span',{text:'تلوين'})]);
+  highlightControl.addEventListener('click',()=>{highlightingEnabled=!highlightingEnabled;highlightControl.setAttribute('aria-pressed',String(highlightingEnabled));try{localStorage.setItem('studio.xml.highlight',String(highlightingEnabled));}catch{}updateHighlight();});
+  const wrapControl=el('button',{type:'button',class:'btn editor-wrap','aria-pressed':'false','aria-label':'التفاف الأسطر',title:'التفاف الأسطر'},[wrapIcon,el('span',{text:'التفاف الأسطر'})]);
   const applyEditorView=(anchor=null)=>{
     pendingAnchor=anchor;
     editorFrame.style.setProperty('--editor-font-size',fontSize+'px');editorFrame.dataset.wrap=String(wordWrap);
     xmlArea.wrap=wordWrap?'soft':'off';fontOutput.textContent=fontSize+'px';wrapControl.setAttribute('aria-pressed',String(wordWrap));
     fontDown.disabled=fontSize<=10;fontUp.disabled=fontSize>=24;
     try{localStorage.setItem('studio.xml.font',String(fontSize));localStorage.setItem('studio.xml.wrap',String(wordWrap));}catch{}
-    syncLineNumbers();
+    syncLineNumbers();syncHighlightLayout();
   };
   fontDown.addEventListener('click',()=>{const anchor=captureEditorAnchor();fontSize=Math.max(10,fontSize-1);applyEditorView(anchor);});
   fontUp.addEventListener('click',()=>{const anchor=captureEditorAnchor();fontSize=Math.min(24,fontSize+1);applyEditorView(anchor);});
@@ -476,7 +643,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       if(serial!==xmlLoadSerial||xmlSaving||xmlArea.value!==snapshot)return;
       if(typeof tmpl.revision!=='string')throw new Error(t('تعذر تحميل إصدار القالب.'));
       xmlArea.value=xmlBaseline=tmpl.xml||'';editorRevision=tmpl.revision;
-      syncLineNumbers();resetXmlSearch();xmlErrorBadge.style.display='none';
+      syncLineNumbers();resetXmlSearch();updateHighlight();xmlErrorBadge.style.display='none';
       say('تم تحميل القالب المحلي النشط.','ok',{toast:false});
     } catch (e) {if(serial===xmlLoadSerial)say(e.message, 'error');}
   };
@@ -513,7 +680,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       } } })
     ]),
     el('div',{class:'tools-xml-search'},[el('div',{class:'tools-xml-search-row'},[searchInput,searchButton]),searchResults]),
-    el('div',{class:'tools-editor-toolbar'},[el('div',{class:'tools-editor-zoom'},[fontDown,fontOutput,fontUp]),wrapControl,positionOutput]),
+    el('div',{class:'tools-editor-toolbar'},[el('div',{class:'tools-editor-zoom'},[fontDown,fontOutput,fontUp]),wrapControl,highlightControl,positionOutput,highlightStatus]),
     editorFrame
   ], { id: 'bls-xml-editor-card', group: 'code', badge: xmlErrorBadge, icon: 'code', subtitle: 'تحرير مباشر مع ترقيم الأسطر والانتقال التلقائي للخطأ' }));
 
