@@ -1367,19 +1367,35 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       request.on('close', () => clients.delete(response));
       return;
     }
+    // The Studio brand is a fixed set of shipped static files; do not expose the docs directory or override preview-theme icons.
+    const brandAssets={
+      '/__studio/brand/favicon.ico':['docs/favicon.ico','image/x-icon'],
+      '/__studio/brand/logo.svg':['docs/assets/logo.svg','image/svg+xml'],
+      '/__studio/brand/oauth-logo.png':['docs/assets/oauth-logo.png','image/png'],
+      '/__studio/brand/apple-touch-icon.png':['docs/assets/apple-touch-icon.png','image/png']
+    };
+    if (Object.hasOwn(brandAssets,url.pathname)) {
+      if (!['GET','HEAD'].includes(request.method)) {response.writeHead(405,{Allow:'GET, HEAD'});response.end();return;}
+      try {
+        const [path,type]=brandAssets[url.pathname],bytes=await readFile(resolve(engineRoot,path));
+        response.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
+        response.end(request.method==='HEAD'?undefined:bytes);
+      }catch{response.writeHead(404);response.end('Brand icon unavailable');}
+      return;
+    }
     const rootWelcome = startupVersion && welcomeAtRoot;
     if (startupVersion && (url.pathname === STARTUP_PATH || (rootWelcome && url.pathname === '/' && !url.search))) {
       if (!['GET','HEAD'].includes(request.method)) { response.writeHead(405,{Allow:'GET, HEAD'});response.end();return; }
       const nonce=randomUUID();
       const html=renderStartupPage({version:startupVersion,offline,language:url.searchParams.get('lang'),nonce});
-      response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`});
+      response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'`});
       response.end(request.method === 'HEAD' ? undefined : html);
       return;
     }
     if (url.pathname === '/__studio') {
       try {
         const html = await readFile(dashboard, 'utf8');
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
         response.end(html);
       } catch (error) { response.writeHead(500); response.end('Dashboard unavailable'); }
       return;

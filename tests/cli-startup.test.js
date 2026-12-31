@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createServer} from 'node:net';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {seedProject} from './support.js';
@@ -81,7 +81,20 @@ test('CLI rejects invalid ports and reports the actual bound address when using 
     assert.match(preview, /id="header-wrap"/);
     assert.doesNotMatch(await fetch(base+'/?m=1').then(r=>r.text()),/id="open-studio"/);
     assert.doesNotMatch(await fetch(base+'/?studioFrame=1').then(r=>r.text()),/id="open-studio"/);
-    assert.equal((await fetch(base+'/__studio')).status,200);
+    const dashboard=await fetch(base+'/__studio');
+    assert.equal(dashboard.status,200);
+    const dashboardHtml=await dashboard.text();
+    for(const [name,path,type] of [['favicon.ico','docs/favicon.ico','image/x-icon'],['logo.svg','docs/assets/logo.svg','image/svg+xml'],['oauth-logo.png','docs/assets/oauth-logo.png','image/png'],['apple-touch-icon.png','docs/assets/apple-touch-icon.png','image/png']]){
+      const route='/__studio/brand/'+name;
+      for(const page of [html,english,dashboardHtml])assert.ok(page.includes('href="'+route+'"'),route);
+      assert.doesNotMatch(preview,/\/__studio\/brand\//);
+      const icon=await fetch(base+route);assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),type);assert.deepEqual(Buffer.from(await icon.arrayBuffer()),await readFile(resolve(path)));
+      const head=await fetch(base+route,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+      assert.equal((await fetch(base+route,{method:'POST'})).status,405);
+    }
+    assert.match(welcome.headers.get('content-security-policy'),/img-src 'self'/);
+    assert.match(dashboard.headers.get('content-security-policy'),/img-src 'self'/);
+    assert.equal((await fetch(base+'/favicon.ico')).status,204);
     assert.equal((await fetch(base+'/feeds/posts/default?alt=json')).status,200);
   }finally{
     if(child){child.kill();await closed;}
@@ -109,5 +122,14 @@ test('BLS_WELCOME=0 keeps the preview at the root and leaves the separate welcom
   }finally{
     if(child){child.kill();await closed;}
     await rm(cwd,{recursive:true,force:true});
+  }
+});
+
+test('both website languages have local icon links and all referenced assets exist',async()=>{
+  for(const dir of ['docs','docs/ar'])for(const name of ['index.html','privacy.html','terms.html']){
+    const html=await readFile(resolve(dir,name),'utf8');
+    const links=[...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"\s]+)"/g)].map(m=>m[1]);
+    assert.equal(links.length,4,dir+'/'+name);
+    for(const asset of links)assert.ok((await readFile(resolve(dir,asset))).length>100);
   }
 });

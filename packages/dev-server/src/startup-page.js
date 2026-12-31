@@ -39,6 +39,7 @@ export function renderStartupPage({version, offline, language, nonce}) {
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fffdfc">
 <title>Blogger Local Studio · ${t.status}</title>
+<link rel="icon" href="/__studio/brand/favicon.ico" sizes="any"><link rel="icon" href="/__studio/brand/oauth-logo.png" type="image/png" sizes="120x120"><link rel="icon" href="/__studio/brand/logo.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="/__studio/brand/apple-touch-icon.png" sizes="180x180">
 ${safeNonce?`<script nonce="${safeNonce}">
 try{
   var savedTheme=localStorage.getItem('bls-theme');
