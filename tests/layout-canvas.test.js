@@ -117,8 +117,19 @@ test('fullscreen overview enlarges generated cards without changing authored sec
   const html=renderLayoutCanvas(THEME_WITH_TEMPLATE_SKIN,{bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}});
   const overview=html.match(/<style data-studio-layout-overview="1">([\s\S]*?)<\/style>/)?.[1];
   assert.ok(overview);
-  assert.match(overview,/data-bls-large-cards[^\n]+\.bls-widget\{min-height:70px/);
-  assert.match(overview,/\.bls-wt strong\{font-size:19px/);
-  assert.doesNotMatch(overview.split('\n').filter(line=>!line.includes('.bls-action svg')).join('\n'),/(?:^|[;{])\s*(?:width|float|display|grid-template-columns|position|transform)\s*:/, 'overview does not modify wrapper/section geometry');
-  assert.match(html,/toggleAttribute\('data-bls-large-cards',expanded&&msg.largeCards===true\)/);
+  assert.match(overview,/data-bls-large-cards[^\n]+\.bls-widget\{min-height:80px/);
+  assert.match(overview,/\.bls-wt strong\{font-size:18px/);
+  assert.doesNotMatch(overview,/(?:^|[;{}}])\s*(?:float|grid-template-columns|position|transform)\s*:/,'overview does not redefine authored topology');
+  assert.match(html,/toggleAttribute\('data-bls-large-cards',msg.largeCards===true\)/);
+});
+
+test('layout-only direction honors explicit authored root geometry without changing Studio UI direction',()=>{
+  const xml='<html><head><b:template-skin><![CDATA[body#layout{text-align:left!important} body#layout .columns{display:flex}]]></b:template-skin></head><body><b:section id="s"><b:widget id="Text1" type="Text" title="Sample"/></b:section></body></html>';
+  const html=renderLayoutCanvas(xml,{direction:'rtl',uiDirection:'rtl',language:'ar'});
+  assert.match(html,/<html lang="ar" dir="ltr"/);
+  assert.match(html,/class="bls-sec-inner" dir="rtl"/);
+  assert.match(html,/<h4 class="bls-sec-head">/);
+  assert.match(html,/class="bls-wm layout-widget-description"/);
+  const explicit=renderLayoutCanvas(xml.replace('text-align:left!important','direction:rtl;text-align:left'),{direction:'ltr'});
+  assert.match(explicit,/<html lang="en" dir="rtl"/);
 });

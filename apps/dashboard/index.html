@@ -970,7 +970,24 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 .widget-link-edit{display:grid;gap:5px;padding:9px;border-top:1px solid var(--line);background:var(--surface-2)}.widget-link-edit label{margin:0}.widget-link-edit .widget-row-done{justify-self:end;min-height:34px}.widget-link-add{border-style:dashed;min-height:36px;color:var(--accent-strong);width:100%}
 .widget-extra-settings{padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);display:grid;gap:8px}.widget-extra-settings summary{cursor:pointer;color:var(--fg);font-size:13px;font-weight:600;margin:0}.widget-extra-settings[open] .widget-config-field{margin-top:8px}
 .widget-config-note{margin:0;font-size:11.5px;line-height:1.45}
-@media(max-width:480px){#layout-add-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 32px)}#layout-add-dialog[open] #layout-add-form{max-height:calc(100dvh - 32px)}.layout-add-head,#layout-widget-modal-body{padding:10px 12px}#layout-widget-modal-footer{padding:9px 12px}.widget-link-actions{gap:2px}.widget-link-actions .mini{width:29px}.widget-link-line{padding:7px}.widget-catalog-card{padding:9px}}
+@media(max-width:480px){
+#layout-add-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 32px)}
+#layout-add-dialog[open] #layout-add-form{max-height:calc(100dvh - 32px)}
+.layout-add-head,#layout-widget-modal-body{padding:10px 12px}
+.layout-add-head h3{font-size:16px}.layout-add-head .mini{width:29px;height:29px;min-height:29px;padding:0}.layout-add-head .mini .ic{width:16px;height:16px}
+#layout-widget-modal-body{gap:9px}
+#layout-widget-modal-body .widget-config-field{gap:3px}
+#layout-widget-modal-body .widget-config-field label{font-size:12px}
+#layout-widget-modal-body input:not([type=checkbox]),#layout-widget-modal-body select{min-height:36px;padding-block:5px;font-size:12px}
+#layout-widget-modal-body .widget-setting-toggle{min-height:34px;padding-block:5px;font-size:12px}
+#layout-widget-modal-footer{padding:8px 12px;gap:6px;justify-content:stretch}
+#layout-widget-modal-footer .btn{min-height:34px;flex:1 1 0;padding-inline:8px;font-size:12px}
+.widget-link-actions{gap:3px}.widget-link-actions .mini{width:29px;height:29px;border-radius:6px}
+.widget-link-line{padding:7px;min-height:46px}
+.widget-link-summary strong{font-size:12px;line-height:1.3}
+.widget-link-add{min-height:34px}
+.widget-catalog-card{padding:8px}.widget-catalog-icon{flex-basis:32px;height:32px}.widget-catalog-icon .ic{width:18px;height:18px}
+}
 .layout-canvas-scroll{position:relative;direction:ltr;overflow:auto;overscroll-behavior:contain;max-width:100%;height:clamp(320px,64dvh,760px);border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 #layout-canvas-viewport{position:relative;margin-inline:auto;direction:ltr;overflow:hidden}
 #layout-canvas{position:absolute;inset:0 auto auto 0;display:block;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;transform-origin:top left;margin:0}
@@ -1001,6 +1018,9 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
   /* Compact the chrome only; the layout canvas is the focus on a small screen. */
   [data-section="layout"]>.panel-head .layout-head-controls{gap:5px}
   [data-section="layout"] .layout-mode-bar{gap:5px;margin-bottom:8px}
+  [data-section="layout"]>.lead{font-size:12px;line-height:1.5;margin-block:0 10px}
+  [data-section="layout"] .layout-skin-pill{font-size:10.5px;padding:4px 7px}
+  [data-section="layout"] .layout-canvas-hint{display:none}
   [data-section="layout"] .layout-seg{width:auto;max-width:100%;display:inline-grid;grid-template-columns:max-content max-content;padding:2px;gap:2px}
   [data-section="layout"] .layout-seg button{min-height:30px;padding:0 9px;font-size:11px}
   [data-section="layout"] .layout-canvas-tools .btn{min-height:32px;padding:3px 8px;font-size:11px}
@@ -2266,7 +2286,7 @@ function refreshLayoutCanvas(){
 function syncCanvasGesture(scrollY){
   if(!layoutCanvasReady||!layout||layoutViewMode!=='canvas')return;
   const expanded=document.documentElement.classList.contains('layout-expanded');
-  const largeCards=expanded&&canvasScroll.clientWidth<=720;
+  const largeCards=canvasScroll.clientWidth<=720;
   layoutCanvas.contentWindow?.postMessage({channel:'bls-layout-gesture-state',nonce:layoutCanvasNonce,revision:layout.revision,expanded,largeCards,scale:layoutCanvasActualZoom,...(Number.isFinite(scrollY)?{scrollY}:{} )},'*');
 }
 window.addEventListener('message',event=>{
