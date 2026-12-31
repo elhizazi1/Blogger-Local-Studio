@@ -944,6 +944,12 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 .layout-zoom-group .btn{width:38px;padding:0;font-size:19px}
 #layout-zoom-value{min-width:48px;text-align:center;color:var(--fg);font-size:12px;font-variant-numeric:tabular-nums}
 #layout-zoom-fit[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong);border-color:var(--accent)}
+.layout-pan{display:flex;align-items:center;gap:8px;margin:0 0 5px}.layout-pan label{flex:0 0 auto;font-size:11px;color:var(--muted)}.layout-pan input[type=range]{flex:1;min-width:0;min-height:24px;accent-color:var(--accent)}
+.layout-canvas-hint{font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.45}
+#layout-add-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:16px;margin:auto}
+#layout-add-dialog::backdrop{background:rgba(0,0,0,.55)}
+.layout-add-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.layout-add-head h3{margin:0}
+#layout-add-section-name{margin:0 0 12px;color:var(--accent-strong);overflow-wrap:anywhere}
 .layout-canvas-scroll{position:relative;direction:ltr;overflow:auto;overscroll-behavior:contain;max-width:100%;height:clamp(320px,64dvh,760px);border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 #layout-canvas-viewport{position:relative;margin-inline:auto;direction:ltr;overflow:hidden}
 #layout-canvas{position:absolute;inset:0 auto auto 0;display:block;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;transform-origin:top left;margin:0}
@@ -1469,21 +1475,29 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 
 <section class="panel" data-section="layout">
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg>تخطيط القالب</h2><div id="layout-state" role="status">جارٍ التحميل…</div></div>
-<p class="lead">رتّب أدوات القالب وانقلها بين الأقسام كما في صفحة «التخطيط» في Blogger. لا يُكتب شيء في القالب حتى تضغط «حفظ التخطيط»، وتُحفظ نسخة احتياطية قبل كل حفظ.</p>
+<p class="lead">رتّب أدوات القالب وانقلها بين الأقسام كما في صفحة «التخطيط» في Blogger. احفظ التعديلات عند الانتهاء، وتُحفظ نسخة احتياطية قبل كل حفظ.</p>
 <div class="layout-mode-bar">
   <div class="seg layout-seg" role="group" aria-label="تخطيط القالب">
-    <button type="button" id="layout-mode-list" aria-pressed="true">قائمة الأدوات</button>
-    <button type="button" id="layout-mode-canvas" aria-pressed="false">مخطط body#layout</button>
+    <button type="button" id="layout-mode-list" aria-pressed="false">قائمة الأدوات</button>
+    <button type="button" id="layout-mode-canvas" aria-pressed="true">التخطيط البصري</button>
   </div>
   <span id="layout-skin-pill" class="layout-skin-pill" hidden></span>
 </div>
 <label class="switch" for="layout-unlock" id="layout-unlock-wrap"><input type="checkbox" id="layout-unlock"><span class="track" aria-hidden="true"></span><span class="switch-text"><b>تجاوز قيود Blogger محلياً</b><small>يسمح بتحريك الأدوات المقفلة ونقل الأدوات إلى أقسام لا تقبل الإضافة. للتطوير المحلي فقط.</small></span></label>
 <div id="layout-fold" hidden><button type="button" id="layout-expand-all" class="btn"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>توسيع الأقسام</button><button type="button" id="layout-collapse-all" class="btn"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>طي الأقسام</button></div>
-<div id="layout-board" class="board" aria-live="polite"></div>
+<div id="layout-board" class="board" aria-live="polite" hidden></div>
 <div id="layout-canvas-wrap" class="layout-canvas-wrap" hidden>
-  <div class="layout-canvas-tools"><button type="button" class="btn" id="layout-zoom-fit" aria-pressed="true">ملاءمة العرض</button><div class="layout-zoom-group"><button class="btn" id="layout-zoom-out" type="button" aria-label="تصغير المخطط" title="تصغير المخطط">−</button><output id="layout-zoom-value" aria-live="polite" dir="ltr">100%</output><button class="btn" id="layout-zoom-in" type="button" aria-label="تكبير المخطط" title="تكبير المخطط">+</button></div></div>
-  <div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="" referrerpolicy="no-referrer"></iframe></div></div>
+  <div class="layout-canvas-tools"><button type="button" class="btn" id="layout-zoom-fit" aria-pressed="false">ملاءمة العرض</button><div class="layout-zoom-group"><button class="btn" id="layout-zoom-out" type="button" aria-label="تصغير المخطط" title="تصغير المخطط">−</button><output id="layout-zoom-value" aria-live="polite" dir="ltr">100%</output><button class="btn" id="layout-zoom-in" type="button" aria-label="تكبير المخطط" title="تكبير المخطط">+</button></div></div>
+  <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها. مرّر المخطط أو غيّر التكبير، وانقل الأدوات من القائمة.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
 </div>
+<dialog id="layout-add-dialog" aria-labelledby="layout-add-heading">
+  <form id="layout-add-form"><div class="layout-add-head"><h3 id="layout-add-heading">إضافة أداة</h3><button type="button" class="mini" id="layout-add-close" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button></div>
+  <p id="layout-add-section-name" data-no-i18n></p>
+  <label for="layout-add-type">نوع الأداة</label><select id="layout-add-type" required></select>
+  <label for="layout-add-title">عنوان الأداة</label><input id="layout-add-title" maxlength="200" dir="auto">
+  <p class="note">ستُضاف الأداة إلى القالب المحلي فور التأكيد، مع حفظ نسخة احتياطية.</p>
+  <div class="btn-flow"><button type="submit" id="layout-add-submit" class="btn primary">إضافة وحفظ</button><button type="button" id="layout-add-cancel" class="btn">إلغاء</button></div></form>
+</dialog>
 <div class="actionbar sticky layout-actions"><button type="button" id="layout-discard" class="btn" title="تجاهل التعديلات غير المحفوظة" disabled>تراجع</button><button type="button" id="layout-save" class="btn primary" disabled><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>حفظ التخطيط</button><button type="button" id="layout-restore" class="btn" title="استعادة القالب كما كان قبل آخر حفظ للتخطيط" disabled>استعادة</button></div>
 </section>
 
@@ -1794,6 +1808,7 @@ function activateTab(tab){
   setMore(false);
   document.querySelectorAll('[data-section]').forEach(el=>el.classList.toggle('active',el.dataset.section===tab));
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.tab===tab||(tab==='resources'&&b.dataset.tab==='inspector')))));
+  if(tab==='layout')queueMicrotask(()=>{refreshLayoutCanvas();fitLayoutCanvas();});
   if(tab==='feeds')queueMicrotask(loadFeedInspector);
   if(tab==='resources')queueMicrotask(loadResourceInspector);
   if(tab==='tools')queueMicrotask(loadStudioExtras);
@@ -2076,7 +2091,7 @@ byId('layout-expand-all').addEventListener('click',()=>setAllLayoutSections(true
 byId('layout-collapse-all').addEventListener('click',()=>setAllLayoutSections(false));
 const countLabel=n=>n===0?'بلا أدوات':n===1?'أداة واحدة':n===2?'أداتان':n<=10?n+' أدوات':n+' أداة';
 const layoutKey=()=>JSON.stringify(layout.sections.map(s=>[s.id,s.widgets.map(w=>[w.id,w.title,w.visible,(w.settings||[]).map(x=>x.value)])]));
-function syncLayoutDirty(){layoutDirty=Boolean(layout)&&layoutKey()!==layoutSnapshot;document.querySelector('.layout-actions').dataset.dirty=String(layoutDirty);byId('layout-save').disabled=layoutBusy||!layoutDirty||!layout?.editable;byId('layout-discard').disabled=layoutBusy||!layoutDirty;byId('layout-restore').disabled=layoutBusy||!layout?.canRestore;layoutState.textContent=layoutStale?'تغيّر القالب على القرص، اضغط «تراجع» لإعادة التحميل':layoutDirty?'تعديلات غير محفوظة':'لا توجد تعديلات';layoutState.dataset.tone=layoutStale||layoutDirty?'warn':'';}
+function syncLayoutDirty(){layoutDirty=Boolean(layout)&&layoutKey()!==layoutSnapshot;document.querySelector('.layout-actions').dataset.dirty=String(layoutDirty);byId('layout-save').disabled=layoutBusy||!layoutDirty||!layout?.editable;byId('layout-discard').disabled=layoutBusy||!layoutDirty;byId('layout-restore').disabled=layoutBusy||!layout?.canRestore;layoutState.textContent=layoutStale?'تغيّر القالب على القرص، اضغط «تراجع» لإعادة التحميل':layoutDirty?'تعديلات غير محفوظة':'لا توجد تعديلات';layoutState.dataset.tone=layoutStale||layoutDirty?'warn':'';syncCanvasState();}
 const findWidget=id=>{for(const section of layout.sections){const index=section.widgets.findIndex(w=>w.id===id);if(index>=0)return{section,index,widget:section.widgets[index]};}return null;};
 const canMoveWidget=w=>!w.locked||unlock.checked;
 const canAccept=(target,from)=>target===from||unlock.checked||(target.showAddElement&&(!target.maxWidgets||target.widgets.length<target.maxWidgets));
@@ -2147,7 +2162,7 @@ function renderLayout(){
   for(const section of layout.sections)board.append(renderSection(section));
 }
 const layoutModeList=byId('layout-mode-list'),layoutModeCanvas=byId('layout-mode-canvas'),layoutCanvasWrap=byId('layout-canvas-wrap'),layoutCanvas=byId('layout-canvas'),layoutUnlockWrap=byId('layout-unlock-wrap'),layoutSkinPill=byId('layout-skin-pill');
-let layoutViewMode='list',layoutCanvasZoom=null,layoutCanvasActualZoom=1;
+let layoutViewMode='canvas',layoutCanvasZoom=matchMedia('(max-width:720px)').matches?.85:null,layoutCanvasActualZoom=1,layoutCanvasNonce='',layoutCanvasReady=false;
 const canvasScroll=byId('layout-canvas-scroll'),canvasViewport=byId('layout-canvas-viewport');
 function fitLayoutCanvas(){
   if(layoutViewMode!=='canvas'||!canvasScroll.clientWidth)return;
@@ -2160,6 +2175,7 @@ function fitLayoutCanvas(){
   canvasViewport.style.height=Math.ceil(virtualHeight*scale)+'px';
   layoutCanvas.style.width=virtualWidth+'px';layoutCanvas.style.height=virtualHeight+'px';
   layoutCanvas.style.transform='scale('+scale+')';
+  const pan=byId('layout-pan'),limit=Math.max(0,canvasScroll.scrollWidth-canvasScroll.clientWidth);pan.max=limit;pan.value=Math.min(limit,canvasScroll.scrollLeft);byId('layout-pan-wrap').hidden=limit<2;
   byId('layout-zoom-value').textContent=Math.round(scale*100)+'%';
   byId('layout-zoom-fit').setAttribute('aria-pressed',String(layoutCanvasZoom===null));
   byId('layout-zoom-out').disabled=scale<=.2501;byId('layout-zoom-in').disabled=scale>=1.499;
@@ -2169,10 +2185,60 @@ byId('layout-zoom-out').addEventListener('click',()=>{layoutCanvasZoom=Math.max(
 byId('layout-zoom-in').addEventListener('click',()=>{layoutCanvasZoom=Math.min(1.5,layoutCanvasActualZoom+.15);fitLayoutCanvas();});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitLayoutCanvas).observe(canvasScroll);
 window.addEventListener('resize',fitLayoutCanvas);
+byId('layout-pan').addEventListener('input',e=>{canvasScroll.scrollLeft=Number(e.currentTarget.value);});
+canvasScroll.addEventListener('scroll',()=>{byId('layout-pan').value=canvasScroll.scrollLeft;},{passive:true});
 function refreshLayoutCanvas(){
-  if(layoutViewMode!=='canvas'||!layoutCanvas)return;
-  layoutCanvas.src='/__studio/layout-preview?r='+encodeURIComponent(layout?.revision||Date.now());
+  if(layoutViewMode!=='canvas'||!layoutCanvas||!layout)return;
+  layoutCanvasReady=false;
+  layoutCanvasNonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const theme=document.documentElement.dataset.theme||'';
+  const params=new URLSearchParams({r:layout.revision,n:layoutCanvasNonce,lang:window.StudioI18n?.language||document.documentElement.lang||'ar',theme});
+  layoutCanvas.src='/__studio/layout-preview?'+params;
 }
+const mayAddCanvasWidget=section=>section.showAddElement&&(!section.maxWidgets||section.widgets.length<section.maxWidgets);
+function syncCanvasState(){
+  if(!layoutCanvasReady||!layout||layoutViewMode!=='canvas')return;
+  layoutCanvas.contentWindow?.postMessage({channel:'bls-layout-state',nonce:layoutCanvasNonce,revision:layout.revision,disabled:layoutBusy||layoutStale||!layout.editable,sections:layout.sections.map(s=>({id:s.id,allowAdd:mayAddCanvasWidget(s),widgets:s.widgets.map(w=>({id:w.id,title:w.title,visible:w.visible}))}))},'*');
+}
+const addDialog=byId('layout-add-dialog'),addForm=byId('layout-add-form'),addType=byId('layout-add-type'),addTitle=byId('layout-add-title');
+let addSectionId='',addRevision='';
+const canvasWidgetTypes=['HTML','Text','LinkList','TextList','Image','Label','BlogArchive','PopularPosts','FeaturedPost','PageList','Profile','BlogSearch','Attribution'];
+function closeCanvasAdd(){if(!layoutBusy)addDialog.close();}
+byId('layout-add-close').addEventListener('click',closeCanvasAdd);byId('layout-add-cancel').addEventListener('click',closeCanvasAdd);
+addDialog.addEventListener('cancel',event=>{if(layoutBusy)event.preventDefault();});
+function openCanvasAdd(section){
+  if(layoutDirty){feedback('احفظ تعديلات التخطيط أو تراجع عنها قبل إضافة أداة جديدة.','warn');return;}
+  if(!mayAddCanvasWidget(section)||layoutBusy||layoutStale||!layout.editable)return;
+  addSectionId=section.id;addRevision=layout.revision;byId('layout-add-section-name').textContent=section.name;
+  addType.replaceChildren(...canvasWidgetTypes.map(type=>h('option',{value:type,text:WIDGET_LABELS[type]||type})));addTitle.value='';
+  addDialog.showModal();addType.focus();
+}
+addForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const section=layout?.sections.find(s=>s.id===addSectionId);
+  if(layoutBusy||layoutStale||layoutDirty||!layout?.editable||layout.revision!==addRevision||!section||!mayAddCanvasWidget(section)||!canvasWidgetTypes.includes(addType.value))return;
+  if(isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){feedback('احفظ تعديلات التخطيط أو تراجع عنها قبل إضافة أداة جديدة.','warn');return;}
+  setLayoutBusy(true);for(const id of ['layout-add-type','layout-add-title','layout-add-close','layout-add-cancel','layout-add-submit'])byId(id).disabled=true;
+  try{await api('layout/widget/add','POST',{sectionId:addSectionId,type:addType.value,title:addTitle.value.trim(),revision:addRevision,respectConstraints:true});addDialog.close();await loadLayout();feedback('تمت إضافة الأداة إلى القالب المحلي.','ok');show(current);}
+  catch(e){if(e.status===409){layoutStale=true;addDialog.close();feedback('أعد تحميل التخطيط قبل متابعة التحرير.','warn');}else feedback(e.message,'error');}
+  finally{for(const id of ['layout-add-type','layout-add-title','layout-add-close','layout-add-cancel','layout-add-submit'])byId(id).disabled=false;setLayoutBusy(false);}
+});
+window.addEventListener('message',event=>{
+  const msg=event.data;
+  if(event.source!==layoutCanvas.contentWindow||event.origin!=='null'||!msg||msg.channel!=='bls-layout'||msg.nonce!==layoutCanvasNonce||msg.revision!==layout?.revision||layoutViewMode!=='canvas'||typeof msg.id!=='string')return;
+  if(msg.action==='ready'){layoutCanvasReady=true;syncCanvasState();return;}
+  if(!layoutCanvasReady||layoutBusy||layoutStale||!layout?.editable)return;
+  if(msg.action==='add'){const section=layout.sections.find(s=>s.id===msg.id);if(section)openCanvasAdd(section);return;}
+  if(msg.action!=='edit'&&msg.action!=='visibility')return;
+  const found=findWidget(msg.id);if(!found)return;
+  if(msg.action==='visibility'){found.widget.visible=!found.widget.visible;syncLayoutDirty();renderLayout();return;}
+  layoutSectionsOpen.set(found.section.id,true);layoutEditing.add(found.widget.id);setLayoutViewMode('list');renderLayout();
+  requestAnimationFrame(()=>byId('wt-'+found.widget.id)?.focus());
+});
+window.StudioI18n?.onChange(()=>refreshLayoutCanvas());
+window.StudioI18n?.ready?.then(()=>refreshLayoutCanvas());
+new MutationObserver(refreshLayoutCanvas).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
 function setLayoutViewMode(mode){
   layoutViewMode=mode==='canvas'?'canvas':'list';
   const isCanvas=layoutViewMode==='canvas';
@@ -2182,17 +2248,18 @@ function setLayoutViewMode(mode){
   layoutFold.hidden=isCanvas||!layout?.editable||!layout?.sections?.length;
   if(layoutUnlockWrap)layoutUnlockWrap.hidden=isCanvas;
   if(layoutCanvasWrap)layoutCanvasWrap.hidden=!isCanvas;
-  if(isCanvas){refreshLayoutCanvas();requestAnimationFrame(fitLayoutCanvas);}
+  if(isCanvas){refreshLayoutCanvas();requestAnimationFrame(fitLayoutCanvas);}else{layoutCanvasReady=false;layoutCanvasNonce='';}
 }
 function updateLayoutSkinPill(){
   if(!layoutSkinPill||!layout)return;
   const has=Boolean(layout.hasTemplateSkin);
   layoutSkinPill.hidden=false;
   layoutSkinPill.dataset.missing=String(!has);
-  layoutSkinPill.textContent=has?'يتضمن القالب CSS خاص بالتخطيط':'لا يوجد وسم b:template-skin — يُعرض المخطط الافتراضي';
+  layoutSkinPill.textContent=has?'يتضمن القالب CSS خاص بالتخطيط':'تخطيط مستند إلى بنية القالب';
 }
 layoutModeList?.addEventListener('click',()=>setLayoutViewMode('list'));
 layoutModeCanvas?.addEventListener('click',()=>setLayoutViewMode('canvas'));
+setLayoutViewMode('canvas');
 function setLayoutBusy(busy){layoutBusy=busy;board.inert=busy;unlock.disabled=busy;syncLayoutDirty();}
   // mode 'sync' = the template may have changed on disk: keep unsaved edits and just flag it.
 async function loadLayout(mode){

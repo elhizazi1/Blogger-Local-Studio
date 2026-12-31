@@ -53,7 +53,7 @@ Stop the server with Ctrl+C. If port 4173 is already in use, select another port
 ## What you can do
 
 - Preview the home, post, static page, search, label, archive and error pages with mobile, tablet and desktop sizes.
-- Switch between a visual Blogger-style layout and the editable widget outline. Expand or collapse sections; move, hide and edit widgets, with revision protection and backups.
+- The visual layout opens by default and follows the active theme’s section geometry, including supported layout CSS, header, columns, sidebar and footer. Use eye and pencil controls to hide/show or edit widgets; add eligible widgets with confirmation, zoom, or pan the diagram. Switch to the widget outline for moving or reordering widgets. Save staged edits with revision protection and backups.
 - Customize supported theme variables and inspect resource availability, feed output and rendering context. Undo/redo up to 100 edits in the current appearance session; changes remain staged until Save Appearance. History survives successful saves, but resets on reload or template/project switch.
 - Edit XML with adjustable text size, word wrap, line numbers and line navigation.
 - Check XML compatibility, compare and restore backups, and export the active template.
@@ -65,7 +65,7 @@ The Arabic and English interface and preview language settings are independent. 
 
 ## Community language packs
 
-Open **Settings → Language packs** to download the complete translation template. Translate each of the 1,154 keys, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
+Open **Settings → Language packs** to download the complete translation template. Translate each of the 1,183 keys, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
 
 The live XML editor offers optional local syntax highlighting for XML and explicit CSS/JavaScript regions, and supports literal, case-sensitive search for tags and text, selects exact matches with previous/next navigation and a match counter, and retains the go-to-line, word wrap and font-size controls. Highlighting is limited to the visible area and nearby lines for responsive scrolling on large themes. Search and highlighting never modify the XML.
 

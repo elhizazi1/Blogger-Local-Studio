@@ -85,3 +85,30 @@ test('Studio canvas confines theme contrast correction to generated scaffolding 
   assert.match(colors[1], /\.bls-widget\.is-hidden/);
   assert.doesNotMatch(colors[1], /(?:^|[;{])\s*(?:width|height|float|display|grid-template-columns|position|transform)\s*:/);
 });
+
+test('layout retains safe Blogger b:tag wrappers and skin-variable class hooks without executing template markup',()=>{
+  const xml='<html><head><b:skin><![CDATA[<Variable name="sidebar.width" type="length" default="220px" value="300px"/>body#layout .columns { display:flex }]]></b:skin><b:template-skin><![CDATA[body#layout .columns {display:flex}]]></b:template-skin></head><body><b:tag name="div" class="columns"><b:tag name="main" expr:class="&quot;main-&quot;+data:skin.vars.sidebar_width"><b:section id="main" showaddelement="no" maxwidgets="1"><b:widget id="Blog1" type="Blog" title="Posts"/></b:section></b:tag><aside><b:section id="side"><b:widget id="HTML1" type="HTML&quot; onclick=&quot;evil()" title="&lt;script&gt;evil()&lt;/script&gt;"/></b:section></aside></b:tag><script>window.templateExecuted=true</script></body></html>';
+  const options={language:'en',bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}};
+  const html=renderLayoutCanvas(xml,options);
+  assert.match(html,/<div data-bls-wrapper class="columns"><main data-bls-wrapper class="main-300px">/);
+  assert.match(html,/data-bls-action="add" data-bls-id="main"[^>]*disabled/);
+  assert.match(html,/data-bls-action="edit" data-bls-id="Blog1"/);
+  assert.match(html,/data-bls-action="visibility" data-bls-id="HTML1"/);
+  assert.equal((html.match(/<script\b/g)||[]).length,1);
+  assert.doesNotMatch(html,/window\.templateExecuted/);
+  assert.doesNotMatch(html,/ onclick="evil/);
+  assert.match(html,/&lt;script&gt;evil\(\)&lt;\/script&gt;/);
+  assert.equal(analyzeLayout(xml).sections[0].showAddElement,false);
+  const direct=renderLayoutCanvas(xml);
+  assert.doesNotMatch(direct,/<script\b|data-bls-action="edit"/);
+});
+
+test('visual additions respect closed and full Blogger sections inside the server write transaction', async()=>{
+  const {addWidget}=await import('../packages/dev-server/src/layout.js');
+  const xml='<html><body><b:section id="closed" showaddelement="no"/><b:section id="full" maxwidgets="1"><b:widget id="Text1" type="Text"/></b:section><b:section id="open" maxwidgets="2"/></body></html>';
+  assert.throws(()=>addWidget(xml,{sectionId:'closed',respectConstraints:true}),/cannot accept/);
+  assert.throws(()=>addWidget(xml,{sectionId:'full',respectConstraints:true}),/cannot accept/);
+  assert.match(addWidget(xml,{sectionId:'open',respectConstraints:true}).xml,/id='HTML1'/);
+  // Existing dedicated developer-widget tooling can still deliberately override section constraints.
+  assert.match(addWidget(xml,{sectionId:'closed'}).xml,/id='HTML1'/);
+});

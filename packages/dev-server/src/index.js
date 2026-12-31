@@ -1418,9 +1418,16 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       if (!['GET','HEAD'].includes(request.method)) { response.writeHead(405, { Allow: 'GET, HEAD' }); response.end(); return; }
       try {
         const [xml, db] = await Promise.all([readFile(template, 'utf8'), readDatabase()]);
-        const direction = db?.blog?.languageDirection === 'ltr' ? 'ltr' : 'rtl';
-        const html = renderLayoutCanvas(xml, { direction, title: db?.blog?.title || 'Layout' });
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" });
+        const direction = createPageScope({blog:db?.blog || {},posts:[]},'/').blog.languageDirection === 'rtl' ? 'rtl' : 'ltr';
+        const language = url.searchParams.get('lang') || 'en';
+        const pack = await languagePacks.locale(language).catch(() => null);
+        const strings = pack?.strings || {};
+        const labels = Object.fromEntries(Object.entries({add:'canvasAdd',edit:'canvasEdit',hide:'canvasHide',show:'canvasShow',locked:'canvasLocked',closed:'canvasClosed',empty:'canvasEmpty',noSections:'canvasNoSections',skin:'skinDetected',fallback:'skinMissing'}).flatMap(([key, id]) => typeof strings['layout.' + id] === 'string' ? [[key, strings['layout.' + id]]] : []));
+        const nonce = url.searchParams.get('n') || '';
+        const origin = resolvePreviewOrigin(request.headers.host);
+        const bridge = /^[a-f0-9]{32}$/.test(nonce) && origin ? { nonce, scriptNonce: randomUUID(), origin } : null;
+        const html = renderLayoutCanvas(xml, { direction, title: db?.blog?.title || 'Layout', language: pack?.meta?.code || 'en', uiDirection: pack?.meta?.dir || 'ltr', theme: url.searchParams.get('theme'), labels, bridge });
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; sandbox" + (bridge ? " allow-scripts; script-src 'nonce-"+bridge.scriptNonce+"'" : '') });
         response.end(request.method === 'HEAD' ? undefined : html);
       } catch (error) {
         response.writeHead(422, { 'Content-Type': 'text/plain; charset=utf-8' });

@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { parseXml } from '../../xml-parser/src/index.js';
 import { compileTemplateSkin } from '../../blogger-runtime/src/index.js';
+import { evaluate } from '../../expression-engine/src/index.js';
 
 export class LayoutError extends Error {
   constructor(message, status = 400) { super(message); this.name = 'LayoutError'; this.status = status; }
@@ -104,7 +105,7 @@ export function analyzeLayout(xml) {
       id: node.attributes.id || '',
       name: node.attributes.name || node.attributes.id || '',
       className: node.attributes.class || '',
-      showAddElement: node.attributes.showaddelement !== 'false',
+      showAddElement: !/^(false|no)$/i.test(node.attributes.showaddelement || ''),
       maxWidgets: Number.parseInt(node.attributes.maxwidgets, 10) || null,
       widgets: widgets.map(widget => ({
         id: widget.attributes.id || '',
@@ -298,12 +299,13 @@ function nextWidgetId(xml, type) {
 
 const ALLOWED_WIDGET_TYPES = new Set(['HTML', 'Text', 'LinkList', 'TextList', 'Image', 'Label', 'BlogArchive', 'PopularPosts', 'FeaturedPost', 'PageList', 'Profile', 'BlogSearch', 'Attribution', 'Header', 'Blog']);
 
-export function addWidget(original, { sectionId, type = 'HTML', title = '' } = {}) {
+export function addWidget(original, { sectionId, type = 'HTML', title = '', respectConstraints = false } = {}) {
   if (!ALLOWED_WIDGET_TYPES.has(type)) throw new LayoutError('Unsupported widget type: ' + type, 400);
   const initial = collect(parseXml(original));
   if (initial.problems.length) throw new LayoutError(initial.problems[0], 422);
   const target = initial.sections.find(s => s.node.attributes.id === sectionId);
   if (!target) throw new LayoutError('Unknown section: ' + sectionId, 404);
+  if(respectConstraints===true){const max=Number.parseInt(target.node.attributes.maxwidgets,10);if(/^(false|no)$/i.test(target.node.attributes.showaddelement||'')||(max>0&&target.widgets.length>=max))throw new LayoutError('This section cannot accept another widget',400);}
   if (typeof title !== 'string' || title.length > 200 || /[\u0000-\u001f\u007f]/.test(title)) throw new LayoutError('Invalid widget title', 400);
   const id = nextWidgetId(original, type);
   const snippet = `<b:widget id='${id}' locked='false' title='${escapeAttribute(title, "'")}' type='${type}' visible='true'/>`;
@@ -363,106 +365,164 @@ export function duplicateWidget(original, widgetId) {
 const escapeCanvas = value => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const safeAttr = value => String(value ?? '').replace(/[^a-zA-Z0-9_\- ]/g, '').trim();
+const safeAttr = value => escapeCanvas(String(value ?? '').trim());
 const CANVAS_WRAPPERS = new Set(['div', 'header', 'nav', 'main', 'section', 'article', 'aside', 'footer']);
 
-// Builds a zero-script body#layout wireframe preserving the theme's wrapper DOM (id/class hooks)
-// around <b:section> elements, styled with the theme's own compiled <b:template-skin> CSS.
-export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout' } = {}) {
+// Only this first-party script runs in an opaque-origin layout frame. Template
+// scripts, handlers, URLs and markup are never copied into the scaffold.
+function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTemplateSkin, labels) {
+  const sections = new Map([...document.querySelectorAll('[data-bls-section]')].map(el => [el.dataset.blsSection,el]));
+  const widgets = new Map([...document.querySelectorAll('[data-bls-widget]')].map(el => [el.dataset.blsWidget,el]));
+  // The ordinary b:skin can also define layout geometry. Parse with the browser,
+  // keep only structural properties, and scope ordinary rules to real wrappers.
+  // Dedicated layout rules take precedence; never copy ordinary colors or effects.
+  try {
+    const sheet = new CSSStyleSheet();sheet.replaceSync(regularCss);
+    const rules=[];
+    const geometry=/^(?:display|(?:min-|max-)?width|(?:min-|max-)?inline-size|margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|float|clear|(?:row-|column-)?gap|grid-template(?:-[\w-]+)?|grid-auto-[\w-]+|grid-(?:row|column)(?:-[\w-]+)?|flex(?:-[\w-]+)?|(?:align|justify|place)-(?:content|items|self)|order|--[\w-]+)$/;
+    const walk=items=>{for(const rule of items){
+      if(rule.type===CSSRule.MEDIA_RULE){if(matchMedia(rule.conditionText).matches)walk(rule.cssRules);continue;}
+      if(rule.type!==CSSRule.STYLE_RULE)continue;
+      const layoutRule=/body\s*#layout\b|#layout\b/.test(rule.selectorText);
+      if(hasTemplateSkin&&!layoutRule)continue;
+      let matches;try{matches=[...document.querySelectorAll(rule.selectorText)];}catch(_){continue;}
+      const targets=matches.filter(el=>el.hasAttribute('data-bls-wrapper')||el.hasAttribute('data-bls-section')||el===document.documentElement||el===document.body);
+      if(!targets.length)continue;
+      const values=[];
+      for(const prop of rule.style){const value=rule.style.getPropertyValue(prop);
+        if(!geometry.test(prop)||/url\s*\(|image-set\s*\(/i.test(value)||prop==='display'&&!/^(?:block|inline-block|flow-root|grid|inline-grid|flex|inline-flex)$/.test(value.trim()))continue;
+        values.push([prop,value,rule.style.getPropertyPriority(prop)]);
+      }
+      if(values.length)rules.push([targets,values,rule.selectorText]);
+    }};
+    walk(sheet.cssRules);
+    // Match exact original selectors and cascade in a temporary sheet, but only
+    // on wrapper IDs we generated: no arbitrary template selectors/control styling.
+    let serial=0;
+    const keys=new Map();
+    const css=rules.map(([targets,values,authoredSelector])=>targets.map(el=>{
+      if(!keys.has(el)){const key='g'+(++serial);keys.set(el,key);el.dataset.blsGeometry=key;}
+      const selector='[data-bls-geometry="'+keys.get(el)+'"]';
+      return selector+'{'+values.map(([p,v,priority])=>p+':'+v+(priority?' !important':'')+';').join('')+'}';
+    }).join('\n')).join('\n');
+    if(css){const style=document.createElement('style');style.textContent=css;document.head.insertBefore(style,document.querySelector('[data-template-skin]')||document.querySelector('[data-studio-canvas-colors]'));}
+  } catch (_) { /* CSSOM unavailable: authored template-skin & semantic fallback still render. */ }
+  const send=(action,id)=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id},parentOrigin);
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-bls-action]');
+    if(button&&!button.disabled)send(button.dataset.blsAction,button.dataset.blsId);
+  });
+  addEventListener('message',event=>{
+    const msg=event.data;
+    if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-state'||msg.nonce!==nonce||msg.revision!==revision||!Array.isArray(msg.sections))return;
+    const seen=new Set(),seenSections=new Set();
+    for(const sec of msg.sections){if(!sec||!sections.has(sec.id)||seenSections.has(sec.id)||!Array.isArray(sec.widgets))return;seenSections.add(sec.id);for(const w of sec.widgets){if(!w||!widgets.has(w.id)||seen.has(w.id)||typeof w.title!=='string'||typeof w.visible!=='boolean')return;seen.add(w.id);}}
+    if(seen.size!==widgets.size||seenSections.size!==sections.size)return;
+    for(const sec of msg.sections){
+      const el=sections.get(sec.id),list=el.querySelector('.bls-sec-widgets');
+      for(const w of sec.widgets){const card=widgets.get(w.id),eye=card.querySelector('[data-bls-action="visibility"]');
+        card.querySelector('.bls-wt strong').textContent=w.title||card.dataset.type;
+        card.classList.toggle('is-hidden',!w.visible);
+        eye?.setAttribute('aria-pressed',String(!w.visible));eye?.setAttribute('aria-label',w.visible?labels.hide:labels.show);if(eye){eye.title=w.visible?labels.hide:labels.show;eye.disabled=!!msg.disabled;}
+        const pencil=card.querySelector('[data-bls-action="edit"]');if(pencil)pencil.disabled=!!msg.disabled;
+        list.append(card);
+      }
+      const add=el.querySelector('[data-bls-action="add"]');if(add)add.disabled=!!msg.disabled||!sec.allowAdd;
+      const empty=el.querySelector('.bls-empty');if(empty)empty.hidden=!!sec.widgets.length||!!sec.allowAdd;
+    }
+  });
+  send('ready','');
+}
+export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', language = 'en', uiDirection = direction, theme = '', bridge = null, labels = {} } = {}) {
   const tree = parseXml(xml);
-  const { css, hasTemplateSkin } = compileTemplateSkin(xml, direction);
-  const hasSection = node => {
-    if (!node || node.type !== 'element') return false;
-    if (node.name === 'b:section') return true;
-    return (node.children || []).some(hasSection);
-  };
+  const { css, hasTemplateSkin, geometryCss, variables } = compileTemplateSkin(xml, direction);
+  // Evaluate only the wrapper name/id/class with known skin values. Conditions
+  // don't remove editable sections from the layout outline. No template code runs.
+  const expressionScope={skin:{vars:variables},vars:variables,blog:{languageDirection:direction}};
+  const attribute=(node,key)=>{const a=node.attributes||{};if(a['expr:'+key])try{const value=evaluate(a['expr:'+key],expressionScope);if(typeof value==='string')return value;}catch(_){}return a[key]||'';};
+  const wrapperName=node=>node.name==='b:tag'?String(attribute(node,'name')).toLowerCase():node.name;
+  const words={add:'Add a widget',edit:'Edit widget',hide:'Hide widget',show:'Show widget',locked:'Locked',closed:'Adding unavailable',empty:'Empty section',noSections:'No b:section elements found in this template.',skin:'b:template-skin active',fallback:'No b:template-skin (default layout)',...labels};
+  const editable=collect(tree).problems.length===0;
+  const validBridge=bridge && /^[\da-f-]{16,64}$/i.test(bridge.nonce) && /^[\da-f-]{16,64}$/i.test(bridge.scriptNonce) && typeof bridge.origin==='string';
+  const icons={edit:'<path d="m16 4 4 4M4 20l4-1 13-13-4-4L4 15z"/>',visibility:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="bls-eye-slash" d="m4 4 16 16"/>',add:'<path d="M12 5v14M5 12h14"/>'};
+  const action=(name,id,label,extra='')=>validBridge&&editable?'<button type="button" class="bls-action bls-'+name+'" data-bls-action="'+name+'" data-bls-id="'+escapeCanvas(id)+'" aria-label="'+escapeCanvas(label)+'" title="'+escapeCanvas(label)+'" '+extra+'><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'+(name==='add'?'<span>'+escapeCanvas(label)+'</span>':'')+'</button>':'';
+  const hasSection = node => node?.type === 'element' && (node.name === 'b:section' || (node.children || []).some(hasSection));
   const renderWidgetBox = w => {
-    const id = safeAttr(w.attributes.id || '');
-    const type = w.attributes.type || 'Widget';
-    const wTitle = w.attributes.title || type;
-    const locked = w.attributes.locked === 'true';
-    const hidden = w.attributes.visible === 'false';
-    const cls = ['bls-widget', 'draggable-widget', 'widget', type, locked ? 'is-locked' : '', hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
-    const badges = [
-      locked ? '<span class="bls-badge">locked</span>' : '',
-      hidden ? '<span class="bls-badge bls-warn">hidden</span>' : ''
-    ].join('');
-    return `<div class="${cls}"${id ? ` id="${id}"` : ''} data-type="${escapeCanvas(type)}"><div class="widget-content"><div class="bls-wt"><strong>${escapeCanvas(wTitle)}</strong>${badges}</div><div class="bls-wm"><span>${escapeCanvas(type)}</span>${id ? `<code>${id}</code>` : ''}</div></div></div>`;
+    const id = w.attributes.id || '', type = w.attributes.type || 'Widget', locked = w.attributes.locked === 'true', hidden = w.attributes.visible === 'false';
+    const cls = ['bls-widget','draggable-widget','widget',type,locked?'is-locked':'',hidden?'is-hidden':''].filter(Boolean).join(' ');
+    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'">🔒</span>':'')+'</div><div class="bls-wm"><span>'+escapeCanvas(type)+'</span><code>'+escapeCanvas(id)+'</code></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
   };
   const renderSectionBox = s => {
-    const id = safeAttr(s.attributes.id || '');
-    const extraCls = safeAttr(s.attributes.class || '');
-    const name = s.attributes.name || s.attributes.id || 'Section';
-    const widgets = (s.children || []).filter(c => c.type === 'element' && c.name === 'b:widget');
-    const closed = s.attributes.showaddelement === 'false';
-    const head = `<div class="bls-sec-head"><span class="bls-sec-title">${escapeCanvas(name)}</span><span class="bls-sec-meta">${id ? `<code>#${id}</code>` : ''}${closed ? '<span class="bls-badge">locked</span>' : ''}</span></div>`;
-    const body = widgets.length ? widgets.map(renderWidgetBox).join('') : '<div class="bls-empty">Empty section</div>';
-    return `<div class="section bls-section${extraCls ? ' ' + extraCls : ''}"${id ? ` id="${id}"` : ''}><div class="bls-sec-inner">${head}<div class="bls-sec-widgets">${body}</div></div></div>`;
+    const id=s.attributes.id||'',extraCls=safeAttr(s.attributes.class||''),name=s.attributes.name||id||'Section';
+    const widgets=(s.children||[]).filter(c=>c.type==='element'&&c.name==='b:widget');
+    const max=Number.parseInt(s.attributes.maxwidgets,10),closed=/^(false|no)$/i.test(s.attributes.showaddelement||'')||(max>0&&widgets.length>=max);
+    const add=action('add',id,words.add,closed?'disabled':'');
+    return '<div class="section bls-section'+(extraCls?' '+extraCls:'')+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-section="'+escapeCanvas(id)+'"><div class="bls-sec-inner" dir="'+(uiDirection==='rtl'?'rtl':'ltr')+'"><div class="bls-sec-head"><strong class="bls-sec-title" dir="auto">'+escapeCanvas(name)+'</strong>'+(name!==id?'<code>'+escapeCanvas(id)+'</code>':'')+'</div><div class="bls-sec-widgets">'+widgets.map(renderWidgetBox).join('')+'<div class="bls-empty"'+(widgets.length||(!closed&&add)?' hidden':'')+'>'+escapeCanvas(words.empty)+'</div></div>'+(add||'')+'</div></div>';
   };
   const walk = node => {
-    if (!node || node.type !== 'element') return '';
-    if (node.name === 'b:section') return renderSectionBox(node);
     if (!hasSection(node)) return '';
-    const inner = (node.children || []).map(walk).join('');
-    if (!inner) return '';
-    if (CANVAS_WRAPPERS.has(node.name)) {
-      const id = safeAttr(node.attributes.id || '');
-      const cls = safeAttr(node.attributes.class || '');
-      return `<${node.name}${id ? ` id="${id}"` : ''}${cls ? ` class="${cls}"` : ''}>${inner}</${node.name}>`;
+    if (node.name==='b:section') return renderSectionBox(node);
+    const inner=(node.children||[]).map(walk).join('');
+    if(!inner)return '';
+    const name=wrapperName(node);
+    if(CANVAS_WRAPPERS.has(name)){
+      const id=safeAttr(attribute(node,'id')),cls=safeAttr(attribute(node,'class'));
+      // Semantic sibling columns are a safe layout fallback, not a guessed
+      // arbitrary section grouping. Authored geometry can override the fallback.
+      const children=node.children.filter(c=>c.type==='element'&&hasSection(c));
+      const columns=!hasTemplateSkin&&children.some(c=>wrapperName(c)==='main')&&children.some(c=>wrapperName(c)==='aside');
+      return '<'+name+' data-bls-wrapper'+(columns?' data-bls-columns':'')+(id?' id="'+id+'"':'')+(cls?' class="'+cls+'"':'')+'>'+inner+'</'+name+'>';
     }
     return inner;
   };
   const findBody = node => {
-    if (node.type === 'element' && node.name === 'body') return node;
-    for (const child of node.children || []) { const found = findBody(child); if (found) return found; }
-    return null;
+    if(node.type==='element'&&node.name==='body')return node;
+    for(const child of node.children||[]){const found=findBody(child);if(found)return found;}return null;
   };
-  const bodyNode = findBody(tree) || tree;
-  const bodyClass = safeAttr(bodyNode.attributes?.class || '');
-  const content = (bodyNode.children || []).map(walk).join('') || '<div class="bls-empty">No b:section elements found in this template.</div>';
+  const bodyNode=findBody(tree)||tree,bodyClass=safeAttr(attribute(bodyNode,'class'));
+  const content=(bodyNode.children||[]).map(walk).join('')||'<div class="bls-empty">'+escapeCanvas(words.noSections)+'</div>';
   const dir = direction === 'ltr' ? 'ltr' : 'rtl';
   const baseCss = `
 *{box-sizing:border-box}
-html,body#layout{margin:0;padding:0;background:#f8faf9;color:#182524;font:12.5px/1.45 "Inter","Segoe UI","Noto Sans Arabic",Tahoma,system-ui,sans-serif;min-height:100%}
-body#layout{padding:10px}
+html,body#layout{margin:0;padding:0;color:#182524;font:14px/1.4 "Inter","Segoe UI","Noto Sans Arabic",Tahoma,system-ui,sans-serif;min-height:100%;background:#f8faf9}
+body#layout{padding:12px}
 body#layout::after{content:"";display:table;clear:both}
-.bls-canvas-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 12px;border:1px solid #dbe4e1;border-radius:12px;background:#fff;font-size:11.5px;color:#586966}
-.bls-canvas-bar strong{color:#182524;font-weight:750}
-.bls-skin-pill{padding:2px 9px;border-radius:999px;font-weight:650;background:#e3f4f0;color:#16746b;border:1px solid rgba(41,158,148,.24)}
-.bls-skin-pill.none{background:#eef4f2;color:#586966;border-color:#dbe4e1}
-.bls-canvas-root{display:flow-root;min-width:0}
-body#layout .bls-section{display:block;margin:6px 0;padding:8px;border:1.5px dashed #bfcfcb;border-radius:12px;background:#eef4f2;min-width:0}
-body#layout .bls-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 7px;padding:0 2px}
-body#layout .bls-sec-title{font-weight:750;font-size:12px;color:#182524}
-body#layout .bls-sec-meta{display:inline-flex;align-items:center;gap:5px}
-body#layout .bls-sec-meta code,body#layout .bls-wm code{font:10.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#fff;border:1px solid #dbe4e1;border-radius:6px;padding:1px 5px;color:#586966;direction:ltr}
-body#layout .bls-sec-widgets{display:grid;gap:6px}
-body#layout .bls-widget{display:block;padding:8px 10px;border:1px solid #d0ddda;border-radius:9px;background:#fff;box-shadow:0 1px 2px rgba(24,37,36,.05)}
-body#layout .bls-widget.is-hidden{opacity:.58;border-style:dashed}
-body#layout .bls-wt{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-body#layout .bls-wt strong{font-size:12px;color:#182524;overflow-wrap:anywhere}
-body#layout .bls-wm{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:10.5px;color:#586966}
-body#layout .bls-badge{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#eef4f2;color:#586966;border:1px solid #dbe4e1;text-transform:uppercase}
-body#layout .bls-badge.bls-warn{background:#fff5e3;color:#95620c;border-color:rgba(149,98,12,.25)}
-body#layout .bls-empty{padding:10px;border:1px dashed #bfcfcb;border-radius:8px;color:#586966;text-align:center;font-size:11.5px;background:rgba(255,255,255,.55)}
-@media(prefers-color-scheme:dark){
-html,body#layout{background:#1e1e1e;color:#fffdfc}
-.bls-canvas-bar{background:#252526;border-color:#444444;color:#b5b5bb}
-.bls-canvas-bar strong{color:#fffdfc}
-.bls-skin-pill{background:#20453f;color:#9ee8de;border-color:rgba(85,201,189,.3)}
-.bls-skin-pill.none{background:#2d2d30;color:#b5b5bb;border-color:#444444}
-body#layout .bls-section{background:#252526;border-color:#4b4b4b}
-body#layout .bls-sec-title,body#layout .bls-wt strong{color:#fffdfc}
-body#layout .bls-widget{background:#2d2d30;border-color:#4b4b4b}
-body#layout .bls-sec-meta code,body#layout .bls-wm code{background:#252526;border-color:#444444;color:#b5b5bb}
-body#layout .bls-badge{background:#252526;border-color:#444444;color:#b5b5bb}
-body#layout .bls-empty{background:rgba(255,255,255,.03);border-color:#4b4b4b;color:#b5b5bb}
-}`.trim();
+[data-bls-wrapper]{min-width:0}
+[data-bls-columns]{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.bls-canvas-bar{display:flex;justify-content:space-between;gap:8px;margin-block-end:12px;padding:8px 12px;border:1px solid #dbe4e1;border-radius:8px}
+.bls-skin-pill{font-size:12px}
+body#layout .bls-section{display:block;margin:7px 0;padding:8px;border:1px solid #c5d1ce;border-radius:8px;min-width:0}
+body#layout .bls-sec-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0 0 7px;min-width:0}
+body#layout .bls-sec-title{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+body#layout .bls-sec-head code,body#layout .bls-wm code{font:11px ui-monospace,monospace;direction:ltr;overflow-wrap:anywhere}
+body#layout .bls-sec-widgets{display:flow-root;min-width:0}
+body#layout .bls-sec-widgets > .bls-widget + .bls-widget{margin-block-start:6px}
+body#layout .bls-widget{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0;padding:7px 8px;min-width:0;border:1px solid #d0ddda;border-radius:6px}
+body#layout .bls-widget .widget-content{display:block;min-width:0;flex:1 1 60px;padding:0;margin:0;width:auto}
+body#layout .bls-wt{display:flex;align-items:center;gap:5px;min-width:0}
+body#layout .bls-wt strong{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+body#layout .bls-wm{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11px;line-height:1.2}
+body#layout .bls-widget-tools{display:flex;gap:3px;flex:0 0 auto;margin:0}
+body#layout .bls-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:5px;border:1px solid transparent;background:transparent;min-width:36px;height:36px;padding:6px;color:var(--bls-accent);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+body#layout .bls-action svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+body#layout .bls-action:focus-visible{outline:2px solid var(--bls-accent);outline-offset:2px}
+body#layout .bls-action:hover:not(:disabled){background:var(--bls-accent-soft);border-color:var(--bls-line)}
+body#layout .bls-action:disabled{opacity:.42;cursor:default}
+body#layout .bls-add{width:100%;margin:7px 0 0;border:1px dashed var(--bls-line);height:34px}
+body#layout .bls-add:disabled{display:none}
+body#layout .bls-lock{font-size:10px}
+body#layout .bls-eye-slash{display:none}
+body#layout .is-hidden .bls-eye-slash{display:block}
+body#layout .bls-widget.is-hidden{border-style:dashed}
+body#layout .bls-empty{padding:8px;border:1px dashed #bfcfcb;border-radius:5px;text-align:center;font-size:12px}
+[hidden]{display:none!important}
+`.trim();
   // The template skin retains its complete geometry. These colors only style the generated Studio scaffold;
   // a template may paint light backgrounds even in a dark Studio, so make text and surfaces coherent.
   const studioColors = `
 :root{--bls-bg:#f8faf9;--bls-panel:#fff;--bls-card:#eef4f2;--bls-ink:#182524;--bls-muted:#586966;--bls-line:#c5d1ce;--bls-accent:#16746b;--bls-accent-soft:#e3f4f0}
-@media(prefers-color-scheme:dark){:root{--bls-bg:#1e1e1e;--bls-panel:#252526;--bls-card:#2d2d30;--bls-ink:#fffdfc;--bls-muted:#b5b5bb;--bls-line:#545454;--bls-accent:#9ee8de;--bls-accent-soft:#20453f}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bls-bg:#1e1e1e;--bls-panel:#252526;--bls-card:#2d2d30;--bls-ink:#fffdfc;--bls-muted:#b5b5bb;--bls-line:#545454;--bls-accent:#9ee8de;--bls-accent-soft:#20453f}}
+:root[data-theme="dark"]{--bls-bg:#1e1e1e;--bls-panel:#252526;--bls-card:#2d2d30;--bls-ink:#fffdfc;--bls-muted:#b5b5bb;--bls-line:#545454;--bls-accent:#9ee8de;--bls-accent-soft:#20453f}
 html,body#layout{background-color:var(--bls-bg)!important;color:var(--bls-ink)!important}
 body#layout .bls-canvas-bar{background-color:var(--bls-panel)!important;color:var(--bls-muted)!important;border-color:var(--bls-line)!important}
 body#layout .bls-canvas-bar strong,body#layout .bls-sec-title,body#layout .bls-wt strong{color:var(--bls-ink)!important}
@@ -472,13 +532,13 @@ html body#layout .widget.bls-widget{background-color:var(--bls-card)!important;c
 body#layout .bls-widget.is-hidden{opacity:1!important;border-style:dashed}
 body#layout .bls-widget.is-hidden .bls-wt strong,body#layout .bls-wm{color:var(--bls-muted)!important}
 body#layout .bls-sec-meta code,body#layout .bls-wm code,body#layout .bls-badge:not(.bls-warn){background-color:var(--bls-bg)!important;color:var(--bls-muted)!important;border-color:var(--bls-line)!important}
+body#layout .bls-sec-head code{color:var(--bls-muted)!important}
+html body#layout .bls-widget-tools .bls-action,html body#layout .bls-sec-inner > .bls-add{color:var(--bls-accent)!important}
 body#layout .bls-empty{background-color:var(--bls-bg)!important;color:var(--bls-muted)!important;border-color:var(--bls-line)!important}
 `.trim();
-  const safeTitle = escapeCanvas(title);
-  const pill = hasTemplateSkin
-    ? '<span class="bls-skin-pill">b:template-skin active</span>'
-    : '<span class="bls-skin-pill none">No b:template-skin (default layout)</span>';
-  return `<!doctype html><html lang="${dir === 'rtl' ? 'ar' : 'en'}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle} · Layout Canvas</title><style>${baseCss}</style>${css ? `<style data-template-skin="1">${css}</style>` : ''}<style data-studio-canvas-colors="1">${studioColors}</style></head><body id="layout"${bodyClass ? ` class="${bodyClass}"` : ''}><div class="bls-canvas-bar"><strong>body#layout · ${safeTitle}</strong>${pill}</div><div class="bls-canvas-root">${content}</div></body></html>`;
+  const safeTitle=escapeCanvas(title);
+  const pill=hasTemplateSkin?'<span class="bls-skin-pill">'+escapeCanvas(words.skin)+'</span>':'<span class="bls-skin-pill none">'+escapeCanvas(words.fallback)+'</span>';
+  const script=validBridge?'<script nonce="'+escapeCanvas(bridge.scriptNonce)+'">('+layoutCanvasClient.toString()+')('+[bridge.nonce,revisionOf(xml),bridge.origin,geometryCss,hasTemplateSkin,words].map(v=>JSON.stringify(v).replace(/</g,'\\u003c')).join(',')+')</script>':'';
+  const bar=validBridge?'':'<div class="bls-canvas-bar"><strong>body#layout · '+safeTitle+'</strong>'+pill+'</div>';
+  return '<!doctype html><html lang="'+escapeCanvas(language)+'" dir="'+dir+'"'+(['light','dark'].includes(theme)?' data-theme="'+theme+'"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+' · Layout</title><style>'+baseCss+'</style>'+(css?'<style data-template-skin="1">'+css+'</style>':'')+'<style data-studio-canvas-colors="1">'+studioColors+'</style></head><body id="layout"'+(bodyClass?' class="'+bodyClass+'"':'')+'>'+bar+content+script+'</body></html>';
 }
-
-

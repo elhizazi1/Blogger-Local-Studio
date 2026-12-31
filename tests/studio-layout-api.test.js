@@ -117,3 +117,28 @@ test('local layout rejects invalid settings without changing fixture or creating
   assert.deepEqual(await readFile(template),before);
   assert.equal(await exists(file('example.before-layout.xml')),false);
 }, 'fixtures/defaults/theme.xml'));
+
+test('layout frame is opaque-origin, CSP nonce restricted, localized and does not execute templates', async()=>{
+  const isolated=await mkdtemp(join(tmpdir(),'bls-layout-frame-'));
+  const xml='<html><head><b:skin/><script>window.templateExecuted=true</script></head><body><b:section id="s"><b:widget id="HTML1" type="HTML" title="Sample"/></b:section></body></html>';
+  let app;
+  try{
+    await mkdir(join(isolated,'fixtures/templates'),{recursive:true});
+    await writeFile(join(isolated,'fixtures/templates/example.xml'),xml);
+    app=await startServer({port:0,root:isolated,engineRoot:root,offline:true,warmAssets:false});
+    const base='http://127.0.0.1:'+app.server.address().port+'/__studio/layout-preview';
+    const direct=await fetch(base),directHTML=await direct.text();
+    assert.match(direct.headers.get('content-security-policy'),/sandbox$/);
+    assert.doesNotMatch(directHTML,/<script\b/);
+    const interactive=await fetch(base+'?n=0123456789abcdef0123456789abcdef&lang=ar&theme=dark'),html=await interactive.text(),csp=interactive.headers.get('content-security-policy');
+    assert.match(csp,/sandbox allow-scripts; script-src 'nonce-/);
+    assert.doesNotMatch(csp,/allow-same-origin|script-src[^;]*unsafe-inline/);
+    const nonce=/<script nonce="([^"]+)"/.exec(html)?.[1];assert.ok(nonce);assert.ok(csp.includes("'nonce-"+nonce+"'"));
+    assert.equal((html.match(/<script\b/g)||[]).length,1);
+    assert.doesNotMatch(html,/window\.templateExecuted/);
+    assert.match(html,/lang="ar"[^>]*data-theme="dark"/);
+    assert.match(html,/إضافة أداة/);
+    assert.match(html,/data-bls-action="edit"/);
+    assert.equal(await readFile(join(isolated,'fixtures/templates/example.xml'),'utf8'),xml);
+  }finally{app?.close();await rm(isolated,{recursive:true,force:true});}
+});

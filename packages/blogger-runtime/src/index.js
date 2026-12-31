@@ -972,10 +972,12 @@ export function compileTemplateSkin(source, direction = 'ltr') {
   const tree = parseXml(source);
   const skinVarDecls = [];
   const templateSkins = [];
+  const regularSkins = [];
   (function walk(node) {
     if (node.type === 'element') {
       if (node.name === 'b:skin') {
         const raw = skinSource(node, source);
+        regularSkins.push(raw);
         for (const m of raw.matchAll(/<(?:b:)?Variable\b[^>]*?\/?>/gi)) skinVarDecls.push(m[0]);
       } else if (node.name === 'b:template-skin') {
         templateSkins.push(skinSource(node, source));
@@ -983,10 +985,12 @@ export function compileTemplateSkin(source, direction = 'ltr') {
     }
     for (const child of node.children || []) walk(child);
   })(tree);
-  if (!templateSkins.length) return { css: '', hasTemplateSkin: false };
+  const geometryCompiler = skinCompiler(regularSkins.join('\n'), direction);
+  const geometryCss = geometryCompiler.render().replace(/<\/style/gi, '<\\/style');
+  if (!templateSkins.length) return { css: '', hasTemplateSkin: false, geometryCss, variables: geometryCompiler.values() };
   const combined = skinVarDecls.join('\n') + '\n' + templateSkins.join('\n');
   const css = skinCompiler(combined, direction).render().replace(/<\/style/gi, '<\\/style');
-  return { css, hasTemplateSkin: true };
+  return { css, hasTemplateSkin: true, geometryCss, variables: skinCompiler(combined, direction).values() };
 }
 
 export function createTemplateRenderer(source) {
