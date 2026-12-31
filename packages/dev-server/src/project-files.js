@@ -268,8 +268,15 @@ export async function writeProjectExport(project,kind,extension,bytes){
 
 const BACKUP_NAME=/^import-backup-[a-f0-9-]{36}\.json$/i;
 export async function backupLocalContent(dataDir,database){
-  const name='import-backup-'+randomUUID()+'.json';
-  await writeFile(join(dataDir,name),JSON.stringify(database,null,2)+'\n',{flag:'wx',mode:0o600});
+  const serialized=JSON.stringify(database,null,2)+'\n';
+  // Replacing a blog must not create a backup that the same recovery API
+  // would later refuse to open. Refuse replacement before any content write.
+  if(Buffer.byteLength(serialized)>MAX_JSON)throw error('Current local content exceeds the 20 MiB recovery limit; content was not replaced',413);
+  try{parseContent('blog',JSON.parse(serialized));}
+  catch(e){throw error('Current local content cannot be restored from a validated backup; content was not replaced: '+e.message,409);}
+  const name='import-backup-'+randomUUID()+'.json',path=join(dataDir,name);
+  try{await writeFile(path,serialized,{flag:'wx',mode:0o600});}
+  catch(e){if(e.code!=='EEXIST')await rm(path,{force:true}).catch(()=>{});throw e;}
   return name;
 }
 export async function listContentBackups(dataDir){

@@ -1,23 +1,50 @@
 // Sequential snapshot history and compact line diff for the active template XML.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { constants } from 'node:fs';
+import { mkdir, lstat, realpath, open, writeFile, readdir, unlink } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 
 const MAX_SNAPSHOTS = 20;
 const SNAPSHOT_NAME = /^(\d{13})-([a-z]+)-([a-f0-9]{10})\.xml$/;
+const MAX_XML_BYTES=5*1024*1024;
+async function safeDirectory(directory,create=false){
+  if(create)await mkdir(directory,{recursive:true,mode:0o700});
+  const st=await lstat(directory);
+  if(!st.isDirectory()||st.isSymbolicLink()||await realpath(directory)!==resolve(directory))throw Object.assign(new Error('Unsafe recovery directory'),{status:409});
+}
+export async function readRecoveryXml(file){
+  const st=await lstat(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.size>MAX_XML_BYTES||await realpath(file)!==resolve(file))throw Object.assign(new Error('Unsafe recovery file'),{status:409});
+  const handle=await open(file,constants.O_RDONLY|constants.O_NOFOLLOW);
+  try{
+    const now=await handle.stat();
+    if(!now.isFile()||now.size>MAX_XML_BYTES)throw Object.assign(new Error('Unsafe recovery file'),{status:409});
+    // Read bounded bytes even if another editor extends the file concurrently.
+    const bytes=Buffer.alloc(now.size+1);let n=0;
+    while(n<bytes.length){const {bytesRead}=await handle.read(bytes,n,bytes.length-n,n);if(!bytesRead)break;n+=bytesRead;}
+    if(n!==now.size)throw Object.assign(new Error('Recovery file changed while reading'),{status:409});
+    return bytes.subarray(0,n).toString('utf8');
+  }finally{await handle.close();}
+}
+export async function hasRecoveryXml(file){
+  try{const st=await lstat(file);return st.isFile()&&!st.isSymbolicLink()&&st.size<=MAX_XML_BYTES&&await realpath(file)===resolve(file);}
+  catch{return false;}
+}
+const snapshotFiles=async dir=>(await readdir(dir,{withFileTypes:true})).filter(e=>e.isFile()&&!e.isSymbolicLink()&&SNAPSHOT_NAME.test(e.name)).map(e=>e.name);
+
 
 export async function recordSnapshot(historyDir, xml, reason = 'edit') {
-  if (typeof xml !== 'string' || !xml.length) return null;
+  if (typeof xml !== 'string' || !xml.length || Buffer.byteLength(xml)>MAX_XML_BYTES) return null;
   const safeReason = /^[a-z]+$/.test(reason) ? reason : 'edit';
   const hash = createHash('sha256').update(xml).digest('hex').slice(0, 10);
-  await mkdir(historyDir, { recursive: true, mode: 0o700 });
-  const existing = (await readdir(historyDir).catch(() => [])).filter(name => SNAPSHOT_NAME.test(name)).sort().reverse();
+  await safeDirectory(historyDir,true);
+  const existing = (await snapshotFiles(historyDir)).sort().reverse();
   if (existing[0] && existing[0].endsWith(`-${hash}.xml`)) {
     return { id: existing[0].slice(0, -4), reason: safeReason, hash, bytes: Buffer.byteLength(xml), deduplicated: true };
   }
   const filename = `${String(Date.now()).padStart(13, '0')}-${safeReason}-${hash}.xml`;
   await writeFile(join(historyDir, filename), xml, { flag: 'wx', mode: 0o600 });
-  const updated = (await readdir(historyDir)).filter(name => SNAPSHOT_NAME.test(name)).sort();
+  const updated = (await snapshotFiles(historyDir)).sort();
   while (updated.length > MAX_SNAPSHOTS) {
     const oldest = updated.shift();
     await unlink(join(historyDir, oldest)).catch(() => {});
@@ -26,7 +53,7 @@ export async function recordSnapshot(historyDir, xml, reason = 'edit') {
 }
 
 export async function listSnapshots(historyDir) {
-  const files = (await readdir(historyDir).catch(() => [])).filter(name => SNAPSHOT_NAME.test(name)).sort().reverse();
+  let files;try{await safeDirectory(historyDir);files=(await snapshotFiles(historyDir)).sort().reverse();}catch{return [];}
   return files.map(name => {
     const match = SNAPSHOT_NAME.exec(name);
     return { id: name.slice(0, -4), timestamp: Number(match[1]), iso: new Date(Number(match[1])).toISOString(), reason: match[2], hash: match[3] };
@@ -35,7 +62,7 @@ export async function listSnapshots(historyDir) {
 
 export async function readSnapshot(historyDir, id) {
   if (typeof id !== 'string' || !SNAPSHOT_NAME.test(`${id}.xml`)) return null;
-  try { return await readFile(join(historyDir, `${id}.xml`), 'utf8'); }
+  try { await safeDirectory(historyDir);return await readRecoveryXml(join(historyDir,`${id}.xml`)); }
   catch { return null; }
 }
 

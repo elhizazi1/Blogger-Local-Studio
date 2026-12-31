@@ -55,7 +55,7 @@ test('applying cleaning and reset retain blog data and active workspace; restore
   const white = await readFile(join(root,'fixtures/gallery/white.xml'),'utf8');
   const database = join(root,'fixtures/data/blog.json');
   const active = join(root,'fixtures/templates/example.xml');
-  const backup = join(root,'fixtures/templates/example.before-import.xml');
+  const backup = join(root,'.bls-workspaces/kept/.recovery/example.before-import.xml');
   assert.equal((await call(api+'workspaces','POST',{id:'kept',name:'Kept'})).status,201);
   assert.equal((await call(api+'workspaces/switch','POST',{id:'kept'})).status,200);
   const before = await readFile(database);

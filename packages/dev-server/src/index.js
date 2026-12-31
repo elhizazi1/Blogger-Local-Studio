@@ -26,8 +26,8 @@ import { renderStartupPage, STARTUP_PATH } from './startup-page.js';
 import { inspectTheme, changeTheme } from './theme-designer.js';
 import { validateForBlogger, auditTemplateQuality } from './blogger-validator.js';
 import { auditPageLocal } from './page-audit.js';
-import { recordSnapshot, listSnapshots, readSnapshot, diffLines } from './history.js';
-import { listWorkspaces, createWorkspace, readWorkspace, deleteWorkspace, getActiveWorkspaceId, setActiveWorkspaceId, syncActiveWorkspace } from './workspaces.js';
+import { recordSnapshot, listSnapshots, readSnapshot, diffLines, hasRecoveryXml, readRecoveryXml } from './history.js';
+import { listWorkspaces, createWorkspace, readWorkspace, deleteWorkspace, getActiveWorkspaceId, setActiveWorkspaceId, syncActiveWorkspace, workspaceRecoveryDirectory } from './workspaces.js';
 import { listPlugins, readPluginEntry, installPlugin, setPluginEnabled, deletePlugin, launchPlugin, pluginFrame } from './plugins.js';
 import { listPluginLibrary, archivePlugin, getLibraryArchive, installLibraryArchive, removeLibraryArchive, backupLibrary, pluginLibraryRevision } from './plugin-library.js';
 import { listProjectFiles, readProjectImport, mergeProjectContent, restoreProjectAssets, contentExport, writeProjectExport, backupLocalContent, listContentBackups, readContentBackup } from './project-files.js';
@@ -183,9 +183,6 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   const data = resolve(root, 'fixtures/data/blog.json');
   const contentDir=dirname(data);
   const dashboard = resolve(engineRoot, 'apps/dashboard/index.html');
-  const templateBackup = resolve(root, 'fixtures/templates/example.before-import.xml');
-  const customizeBackup = resolve(root, 'fixtures/templates/example.before-customize.xml');
-  const historyDir = resolve(root, '.bls-history');
   const workspacesDir = resolve(root, '.bls-workspaces');
   const authDir = authDirectory===null?null:resolve(authDirectory);
   const languagePacks=await createLanguagePackStore({root,engineRoot,authDirectory:authDir,listBuiltins:listLocales});
@@ -193,8 +190,17 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   let blogCacheToken=null;
   const blogMetadata=new Map(),blogStatsCache=new Map(),blogStatsPending=new Map(),blogLabelsCache=new Map(),blogLabelsPending=new Map();
   const resetBlogCache=token=>{if(blogCacheToken!==token){blogCacheToken=token;blogMetadata.clear();blogStatsCache.clear();blogStatsPending.clear();blogLabelsCache.clear();blogLabelsPending.clear();}};
-  // Layout saves keep their own backup so they never overwrite the pre-import backup above.
-  const layoutBackup = resolve(root, 'fixtures/templates/example.before-layout.xml');
+  // Recover only from the currently selected project. Detached legacy projects
+  // keep the original paths for compatibility; named projects have separate
+  // recovery storage so a restore cannot silently replace another blog.
+  const recoveryPaths = async()=>{
+    const dir=await workspaceRecoveryDirectory(workspacesDir);
+    const folder=dir||resolve(root,'fixtures/templates');
+    return {templateBackup:resolve(folder,'example.before-import.xml'),
+      customizeBackup:resolve(folder,'example.before-customize.xml'),
+      layoutBackup:resolve(folder,'example.before-layout.xml'),
+      historyDir:dir||resolve(root,'.bls-history'),contentBackupsDir:dir||contentDir};
+  };
   const clients = new Set();
   let version = 0;
   let writeQueue = Promise.resolve();
@@ -214,6 +220,15 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
     if(syncWorkspace)await syncActiveWorkspace(workspacesDir, { database: db }).catch(() => {});
   };
   const readBody = async request => { const chunks = []; let bytes = 0; for await (const chunk of request) { bytes += chunk.length; if (bytes > MAX_REQUEST_BYTES) throw Object.assign(new Error('Request too large (5 MB XML max)'), { status: 413 }); chunks.push(chunk); } try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(new Error('Invalid JSON'), { status: 400 }); } };
+  const readRecoveryInput=async request=>{
+    const hasBody=Number(request.headers['content-length'])>0||Boolean(request.headers['transfer-encoding']);
+    const input=hasBody?await readBody(request):{};
+    if(!input||typeof input!=='object'||Array.isArray(input)||(input.revision!==undefined&&typeof input.revision!=='string'))throw Object.assign(new Error('Invalid restore request'),{status:400});
+    return input;
+  };
+  const assertRecoveryRevision=(current,input)=>{
+    if(input.revision!==undefined&&revisionOf(current)!==input.revision)throw Object.assign(new Error('The template changed on disk after recovery was loaded. Reload and try again.'),{status:409});
+  };
   const cleanText = (value, name, max = 500) => { if (typeof value !== 'string' || !value.trim() || value.length > max) throw Object.assign(new Error('Invalid ' + name), { status: 400 }); return value.trim(); };
   const dateOnly = value => typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
@@ -299,23 +314,26 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   // inode, which silently ends a watcher attached to the file itself.
   let pending = null;
   let notifiedTemplateFingerprint = null;
-  const replaceTemplateUnlocked = async (xml, expectedRevision, {syncWorkspace=true,emit=true}={}) => {
+  const replaceTemplateUnlocked = async (xml, expectedRevision, {syncWorkspace=true,emit=true,recordRecovery=true}={}) => {
     const original = await readFile(template, 'utf8');
     if (expectedRevision !== undefined && expectedRevision !== revisionOf(original)) {
       throw Object.assign(new Error('The active template changed. Reload the templates panel and try again.'), {status:409});
     }
     if (original === xml) return { changed:false, revision:revisionOf(original), version };
     const tmp = template + '.' + randomUUID() + '.tmp';
-    const tmpBackup = templateBackup + '.' + randomUUID() + '.tmp';
+    const paths=recordRecovery?await recoveryPaths():null;
+    const tmpBackup = paths?paths.templateBackup + '.' + randomUUID() + '.tmp':null;
     try {
       await writeFile(tmp, xml, { flag:'wx' });
-      await writeFile(tmpBackup, original, { flag:'wx' });
-      await rename(tmpBackup, templateBackup);
+      if(paths){
+        await writeFile(tmpBackup, original, { flag:'wx' });
+        await rename(tmpBackup, paths.templateBackup);
+      }
       await rename(tmp, template);
     } finally {
-      await Promise.all([unlink(tmp).catch(()=>{}), unlink(tmpBackup).catch(()=>{})]);
+      await Promise.all([unlink(tmp).catch(()=>{}), tmpBackup?unlink(tmpBackup).catch(()=>{}):null]);
     }
-    await recordSnapshot(historyDir, original, 'import').catch(() => {});
+    if(paths)await recordSnapshot(paths.historyDir, original, 'import').catch(() => {});
     if(syncWorkspace)await syncActiveWorkspace(workspacesDir, { xml }).catch(() => {});
     notifiedTemplateFingerprint = revisionOf(xml);
     if(emit)notify();
@@ -483,8 +501,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             renderWarnings:diagnostics.length,...report});return;
         }
         if (url.pathname === '/__studio/api/theme' && request.method === 'GET') {
-          const canRestore = await access(customizeBackup).then(() => true, () => false);
-          sendJSON(response, 200, { ...inspectTheme(await readFile(template, 'utf8')), canRestore }); return;
+          const report=await save(async()=>{
+            const {customizeBackup}=await recoveryPaths();
+            return {...inspectTheme(await readFile(template,'utf8')),canRestore:await hasRecoveryXml(customizeBackup)};
+          });
+          sendJSON(response,200,report);return;
         }
         if (url.pathname === '/__studio/api/theme/preview' && request.method === 'POST') {
           if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||'')) {sendJSON(response,415,{error:'Theme preview requires JSON'});return;}
@@ -503,6 +524,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             let next;try{next=changeTheme(original,input?.revision,input?.changes,input?.additionalCss);}catch(error){throw Object.assign(error,{status:error.message==='Template changed; reload customization first'?409:422});}
             if (next.xml === original) return { revision: next.revision };
             const tmp = template + '.' + randomUUID() + '.tmp';
+            const {customizeBackup,historyDir}=await recoveryPaths();
             const tmpBackup = customizeBackup + '.' + randomUUID() + '.tmp';
             try {
               await writeFile(tmpBackup, original, { flag: 'wx' });
@@ -518,10 +540,13 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           notify(); sendJSON(response, 200, {ok:true, ...result}); return;
         }
         if (url.pathname === '/__studio/api/theme/restore' && request.method === 'POST') {
+          const input=await readRecoveryInput(request);
           const result = await save(async () => {
-            let backup; try { backup = await readFile(customizeBackup, 'utf8'); } catch { throw Object.assign(new Error('No theme customization backup yet'), { status: 404 }); }
+            const current=await readFile(template,'utf8');assertRecoveryRevision(current,input);
+            const {customizeBackup,historyDir}=await recoveryPaths();
+            let backup; try { backup = await readRecoveryXml(customizeBackup); } catch(error) { if(error.code==='ENOENT')throw Object.assign(new Error('No theme customization backup yet'), { status: 404 });throw error; }
             try { scanTemplate(backup); } catch (error) { throw Object.assign(new Error('Backup is not valid XML: ' + error.message), { status: 422 }); }
-            const current = await readFile(template, 'utf8');
+            if(current===backup)return {revision:revisionOf(current)};
             const tmp = template + '.' + randomUUID() + '.tmp';
             try { await writeFile(tmp, backup, { flag: 'wx' }); await rename(tmp, template); }
             finally { await unlink(tmp).catch(() => {}); }
@@ -535,9 +560,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const xml = await readFile(template, 'utf8'); sendJSON(response, 200, { xml, revision:revisionOf(xml),report: scanTemplate(xml) }); return;
         }
         if (url.pathname === '/__studio/api/template/presets' && request.method === 'GET') {
-          const active = await readFile(template, 'utf8');
-          sendJSON(response, 200, {presets:await listTemplatePresets(engineRoot, active), revision:revisionOf(active),
-            canRestore:await access(templateBackup).then(()=>true,()=>false), cleaning:await cleaningStatus(engineRoot,active)}); return;
+          const report=await save(async()=>{
+            const active=await readFile(template,'utf8'),{templateBackup}=await recoveryPaths();
+            return {presets:await listTemplatePresets(engineRoot,active),revision:revisionOf(active),canRestore:await hasRecoveryXml(templateBackup),cleaning:await cleaningStatus(engineRoot,active)};
+          });
+          sendJSON(response,200,report);return;
         }
         if (url.pathname === '/__studio/api/template/cleaning.xml' && request.method === 'GET') {
           const { xml } = await readTemplatePreset(engineRoot, 'cleaning');
@@ -601,21 +628,27 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
         }
         if (url.pathname === '/__studio/api/template/restore' && request.method === 'POST') {
           const input=await readBody(request);
-          let xml;
-          try { xml=await readFile(templateBackup,'utf8'); }
-          catch(error) {
-            if(error.code==='ENOENT') throw Object.assign(new Error('No previous template to restore'),{status:404});
-            throw error;
-          }
-          readTemplateReport(xml);
-          const result=await replaceTemplate(xml,input?.revision);
+          const result=await save(async()=>{
+            const {templateBackup}=await recoveryPaths();
+            let xml;
+            try { xml=await readRecoveryXml(templateBackup); }
+            catch(error) {
+              if(error.code==='ENOENT') throw Object.assign(new Error('No previous template to restore'),{status:404});
+              throw error;
+            }
+            readTemplateReport(xml);
+            return replaceTemplateUnlocked(xml,input?.revision);
+          });
           sendJSON(response,200,{ok:true,...result});return;
         }
         if (url.pathname === '/__studio/api/layout' && request.method === 'GET') {
-          const xml = await readFile(template, 'utf8');
-          let layout; try { layout = analyzeLayout(xml); } catch (error) { throw Object.assign(new Error('Template XML is invalid: ' + error.message), {status:422}); }
-          const canRestore = await access(layoutBackup).then(() => true, () => false);
-          sendJSON(response, 200, { revision: revisionOf(xml), canRestore, ...layout }); return;
+          const report=await save(async()=>{
+            const xml=await readFile(template,'utf8');
+            let layout;try{layout=analyzeLayout(xml);}catch(error){throw Object.assign(new Error('Template XML is invalid: '+error.message),{status:422});}
+            const {layoutBackup}=await recoveryPaths();
+            return {revision:revisionOf(xml),canRestore:await hasRecoveryXml(layoutBackup),...layout};
+          });
+          sendJSON(response,200,report);return;
         }
         if (url.pathname === '/__studio/api/layout' && request.method === 'PUT') {
           const input = await readBody(request);
@@ -630,9 +663,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             let strict = true; try { renderTemplate(original, createPageScope(db, '/')); } catch { strict = false; }
             try { renderTemplate(applied.xml, createPageScope(db, '/'), strict ? {} : {lenient:true, diagnostics:[]}); }
             catch (error) { throw Object.assign(new Error('Preview failed: ' + error.message), {status:422}); }
-            const tmp = template + '.' + randomUUID() + '.tmp';
-            try { await writeFile(layoutBackup, original, {flag:'w'}); await writeFile(tmp, applied.xml, {flag:'wx'}); await rename(tmp, template); }
-            catch (error) { await unlink(tmp).catch(() => {}); throw error; }
+            const {layoutBackup,historyDir}=await recoveryPaths();
+            const tmp = template + '.' + randomUUID() + '.tmp',tmpBackup=layoutBackup+'.'+randomUUID()+'.tmp';
+            try { await writeFile(tmp, applied.xml, {flag:'wx'}); await writeFile(tmpBackup, original, {flag:'wx'}); await rename(tmpBackup,layoutBackup); await rename(tmp, template); }
+            finally { await Promise.all([unlink(tmp).catch(()=>{}),unlink(tmpBackup).catch(()=>{})]); }
             await recordSnapshot(historyDir, original, 'layout').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: applied.xml }).catch(() => {});
             return { changed:true, revision: revisionOf(applied.xml) };
@@ -640,12 +674,18 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           notify(); sendJSON(response, 200, { ok:true, ...result }); return;
         }
         if (url.pathname === '/__studio/api/layout/restore' && request.method === 'POST') {
+          const input=await readRecoveryInput(request);
           await save(async () => {
-            let backup; try { backup = await readFile(layoutBackup, 'utf8'); } catch { throw Object.assign(new Error('No layout backup yet'), {status:404}); }
+            const current=await readFile(template,'utf8');assertRecoveryRevision(current,input);
+            const {layoutBackup,historyDir}=await recoveryPaths();
+            let backup; try { backup = await readRecoveryXml(layoutBackup); } catch(error) {if(error.code==='ENOENT')throw Object.assign(new Error('No layout backup yet'), {status:404});throw error; }
             try { scanTemplate(backup); } catch (error) { throw Object.assign(new Error('Backup is not valid XML: ' + error.message), {status:422}); }
-            const tmp = template + '.' + randomUUID() + '.tmp';
-            try { await writeFile(tmp, backup, {flag:'wx'}); await rename(tmp, template); } catch (error) { await unlink(tmp).catch(() => {}); throw error; }
-            await syncActiveWorkspace(workspacesDir, { xml: backup }).catch(() => {});
+            const tmp=template+'.'+randomUUID()+'.tmp';
+            if(current===backup)return;
+            try{await writeFile(tmp,backup,{flag:'wx',mode:0o600});await rename(tmp,template);}
+            finally{await unlink(tmp).catch(()=>{});}
+            await recordSnapshot(historyDir,current,'layout').catch(()=>{});
+            await syncActiveWorkspace(workspacesDir,{xml:backup}).catch(()=>{});
           });
           notify(); sendJSON(response, 200, { ok:true }); return;
         }
@@ -836,21 +876,26 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           sendJSON(response, 200, { ok: true, ...result, validation: validateForBlogger(xml) }); return;
         }
         if (url.pathname === '/__studio/api/history' && request.method === 'GET') {
-          sendJSON(response, 200, { snapshots: await listSnapshots(historyDir) }); return;
+          sendJSON(response,200,{snapshots:await save(async()=>listSnapshots((await recoveryPaths()).historyDir))});return;
         }
         if (url.pathname === '/__studio/api/template/diff' && request.method === 'GET') {
           const id = url.searchParams.get('id') || '';
-          const before = await readSnapshot(historyDir, id);
-          if (before === null) throw Object.assign(new Error('Snapshot not found'), {status:404});
-          const after = await readFile(template, 'utf8');
-          sendJSON(response, 200, { id, ...diffLines(before, after) }); return;
+          const report=await save(async()=>{
+            const {historyDir}=await recoveryPaths(),before=await readSnapshot(historyDir,id);
+            if(before===null)throw Object.assign(new Error('Snapshot not found'),{status:404});
+            return {id,...diffLines(before,await readFile(template,'utf8'))};
+          });
+          sendJSON(response,200,report);return;
         }
         if (url.pathname === '/__studio/api/history/restore' && request.method === 'POST') {
           const input = await readBody(request);
-          const snapshot = await readSnapshot(historyDir, input?.id);
-          if (snapshot === null) throw Object.assign(new Error('Snapshot not found'), {status:404});
-          readTemplateReport(snapshot);
-          const result = await replaceTemplate(snapshot, input?.revision);
+          const result=await save(async()=>{
+            const {historyDir}=await recoveryPaths();
+            const snapshot=await readSnapshot(historyDir,input?.id);
+            if(snapshot===null)throw Object.assign(new Error('Snapshot not found'),{status:404});
+            readTemplateReport(snapshot);
+            return replaceTemplateUnlocked(snapshot,input?.revision);
+          });
           sendJSON(response, 200, { ok: true, ...result }); return;
         }
         // Layout Widget Add / Delete / Duplicate
@@ -860,9 +905,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const original = await readFile(template, 'utf8');
             if (input?.revision && revisionOf(original) !== input.revision) throw Object.assign(new Error('Template changed; reload layout'), {status:409});
             let added; try { added = addWidget(original, input); } catch (e) { throw Object.assign(new Error(e.message), {status: e instanceof LayoutError ? e.status : 400}); }
-            const tmp = template + '.' + randomUUID() + '.tmp';
-            try { await writeFile(layoutBackup, original, {flag:'w'}); await writeFile(tmp, added.xml, {flag:'wx'}); await rename(tmp, template); }
-            finally { await unlink(tmp).catch(() => {}); }
+            const {layoutBackup,historyDir}=await recoveryPaths();
+            const tmp = template + '.' + randomUUID() + '.tmp',tmpBackup=layoutBackup+'.'+randomUUID()+'.tmp';
+            try { await writeFile(tmp, added.xml, {flag:'wx'}); await writeFile(tmpBackup, original, {flag:'wx'}); await rename(tmpBackup,layoutBackup); await rename(tmp, template); }
+            finally { await Promise.all([unlink(tmp).catch(()=>{}),unlink(tmpBackup).catch(()=>{})]); }
             await recordSnapshot(historyDir, original, 'layout').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: added.xml }).catch(() => {});
             return { id: added.id, revision: added.revision };
@@ -875,9 +921,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const original = await readFile(template, 'utf8');
             if (input?.revision && revisionOf(original) !== input.revision) throw Object.assign(new Error('Template changed; reload layout'), {status:409});
             let del; try { del = deleteWidget(original, input?.id); } catch (e) { throw Object.assign(new Error(e.message), {status: e instanceof LayoutError ? e.status : 400}); }
-            const tmp = template + '.' + randomUUID() + '.tmp';
-            try { await writeFile(layoutBackup, original, {flag:'w'}); await writeFile(tmp, del.xml, {flag:'wx'}); await rename(tmp, template); }
-            finally { await unlink(tmp).catch(() => {}); }
+            const {layoutBackup,historyDir}=await recoveryPaths();
+            const tmp = template + '.' + randomUUID() + '.tmp',tmpBackup=layoutBackup+'.'+randomUUID()+'.tmp';
+            try { await writeFile(tmp, del.xml, {flag:'wx'}); await writeFile(tmpBackup, original, {flag:'wx'}); await rename(tmpBackup,layoutBackup); await rename(tmp, template); }
+            finally { await Promise.all([unlink(tmp).catch(()=>{}),unlink(tmpBackup).catch(()=>{})]); }
             await recordSnapshot(historyDir, original, 'layout').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: del.xml }).catch(() => {});
             return { deletedId: del.deletedId, revision: del.revision };
@@ -890,9 +937,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const original = await readFile(template, 'utf8');
             if (input?.revision && revisionOf(original) !== input.revision) throw Object.assign(new Error('Template changed; reload layout'), {status:409});
             let dup; try { dup = duplicateWidget(original, input?.id); } catch (e) { throw Object.assign(new Error(e.message), {status: e instanceof LayoutError ? e.status : 400}); }
-            const tmp = template + '.' + randomUUID() + '.tmp';
-            try { await writeFile(layoutBackup, original, {flag:'w'}); await writeFile(tmp, dup.xml, {flag:'wx'}); await rename(tmp, template); }
-            finally { await unlink(tmp).catch(() => {}); }
+            const {layoutBackup,historyDir}=await recoveryPaths();
+            const tmp = template + '.' + randomUUID() + '.tmp',tmpBackup=layoutBackup+'.'+randomUUID()+'.tmp';
+            try { await writeFile(tmp, dup.xml, {flag:'wx'}); await writeFile(tmpBackup, original, {flag:'wx'}); await rename(tmpBackup,layoutBackup); await rename(tmp, template); }
+            finally { await Promise.all([unlink(tmp).catch(()=>{}),unlink(tmpBackup).catch(()=>{})]); }
             await recordSnapshot(historyDir, original, 'layout').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: dup.xml }).catch(() => {});
             return { id: dup.id, revision: dup.revision };
@@ -927,16 +975,24 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             }
             readTemplateReport(ws.xml);
             if(previousId&&!await syncActiveWorkspace(workspacesDir,{xml:previousXml,database:previousDb}))throw Object.assign(new Error('Unable to save the active workspace; no switch was made'),{status:409});
+            // The initial unsaved working copy is not a named workspace. Keep
+            // its prior XML and content recoverable on disk before replacing
+            // them, without displaying those records in the selected project.
+            if(!previousId&&(previousXml!==ws.xml||JSON.stringify(previousDb)!==JSON.stringify(ws.database))){
+              const {historyDir,contentBackupsDir}=await recoveryPaths();
+              if(previousXml!==ws.xml)await recordSnapshot(historyDir,previousXml,'switch');
+              if(JSON.stringify(previousDb)!==JSON.stringify(ws.database))await backupLocalContent(contentBackupsDir,previousDb);
+            }
             let templateChanged=false,dataChanged=false;
             try{
-              const result=await replaceTemplateUnlocked(ws.xml,revisionOf(previousXml),{syncWorkspace:false,emit:false});
+              const result=await replaceTemplateUnlocked(ws.xml,revisionOf(previousXml),{syncWorkspace:false,emit:false,recordRecovery:false});
               templateChanged=result.changed;
               await persist(ws.database,{syncWorkspace:false});dataChanged=true;
               await setActiveWorkspaceId(workspacesDir,ws.meta.id);
             }catch(error){
               // A failed second write should not leave a partly switched working copy.
               // Refuse to overwrite newer edits if the active file changed externally.
-              if(templateChanged)await replaceTemplateUnlocked(previousXml,revisionOf(ws.xml),{syncWorkspace:false,emit:false}).catch(()=>{});
+              if(templateChanged)await replaceTemplateUnlocked(previousXml,revisionOf(ws.xml),{syncWorkspace:false,emit:false,recordRecovery:false}).catch(()=>{});
               if(dataChanged)await persist(previousDb,{syncWorkspace:false}).catch(()=>{});
               throw error;
             }
@@ -953,8 +1009,9 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
         if(url.pathname==='/__studio/api/project-files'&&request.method==='GET'){
           if(!projectDirectory){sendJSON(response,200,{enabled:false});return;}
           if(!localHost)throw Object.assign(new Error('Project files require local loopback access'),{status:403});
+          const {themeRevision,contentBackups}=await save(async()=>({themeRevision:revisionOf(await readFile(template,'utf8')),contentBackups:await listContentBackups((await recoveryPaths()).contentBackupsDir)}));
           const data=await listProjectFiles(projectDirectory,template);
-          sendJSON(response,200,{enabled:true,...data,themeRevision:revisionOf(await readFile(template,'utf8')),contentBackups:await listContentBackups(contentDir)});return;
+          sendJSON(response,200,{enabled:true,...data,themeRevision,contentBackups});return;
         }
         if(url.pathname==='/__studio/api/project-files/import'&&request.method==='POST'){
           if(!projectDirectory||!localHost)throw Object.assign(new Error('Open Studio from a project folder with bls start'),{status:403});
@@ -984,7 +1041,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const merged=mergeProjectContent(previous,selected.kind,selected.content,input?.mode);
             const assetReport=await restoreProjectAssets(selected.source,selected.content.assets,resolve(root,'fixtures/data/assets'),selected.content.data);
             if(selected.kind==='blog'||merged.added){
-              await backupLocalContent(contentDir,previous);
+              await backupLocalContent((await recoveryPaths()).contentBackupsDir,previous);
               await persist(merged.database);
             }
             return {added:merged.added,skipped:merged.skipped,assets:assetReport,posts:merged.database.posts.length,pages:merged.database.pages?.length??0};
@@ -995,8 +1052,9 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           if(!projectDirectory||!localHost)throw Object.assign(new Error('Open Studio from a project folder with bls start'),{status:403});
           const input=await readBody(request);
           const result=await save(async()=>{
-            const restored=await readContentBackup(contentDir,input?.id,input?.stamp);
-            await backupLocalContent(contentDir,await readDatabase());
+            const {contentBackupsDir}=await recoveryPaths();
+            const restored=await readContentBackup(contentBackupsDir,input?.id,input?.stamp);
+            await backupLocalContent(contentBackupsDir,await readDatabase());
             await persist(restored);return {posts:restored.posts.length,pages:restored.pages.length,comments:restored.comments.length};
           });
           notify();sendJSON(response,200,{ok:true,kind:'blog',...result});return;
@@ -1275,7 +1333,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const {database,images}=await save(async()=>{
               const previous=await readDatabase();
               const outcome=await importBlogViaApi({blogId,accessToken,apiKey,assetsDir:resolve(root,'fixtures/data/assets'),images:input?.images!==false});
-              await backupLocalContent(contentDir,previous);await persist(outcome.database);
+              await backupLocalContent((await recoveryPaths()).contentBackupsDir,previous);await persist(outcome.database);
               return outcome;
             });
             notify(); sendJSON(response, 200, { ok: true, posts: database.posts.length, pages: database.pages.length, comments: database.comments.length, images }); return;
@@ -1368,7 +1426,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const previous=await readDatabase();
             let outcome;try{outcome=await importBlog({blog:blogUrl,assetsDir:resolve(root,'fixtures/data/assets'),images:input?.images!==false});}
             catch(e){throw Object.assign(new Error('Blogger public import failed: '+e.message),{status:400});}
-            await backupLocalContent(contentDir,previous);await persist(outcome.database);
+            await backupLocalContent((await recoveryPaths()).contentBackupsDir,previous);await persist(outcome.database);
             return outcome;
           });
           notify(); sendJSON(response, 200, { ok: true, posts: database.posts.length, pages: database.pages.length, comments: database.comments.length, images,warnings:warnings??[] }); return;

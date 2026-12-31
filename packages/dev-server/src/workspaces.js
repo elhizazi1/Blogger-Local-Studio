@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 
 const WORKSPACE_ID = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+const DETACHED_RECOVERY = /^\.detached-[a-f0-9-]{36}$/;
 
 function validateId(id) {
   if (typeof id !== 'string' || !WORKSPACE_ID.test(id)) {
@@ -39,8 +40,40 @@ export async function getActiveWorkspaceId(workspacesDir) {
 export async function setActiveWorkspaceId(workspacesDir, id) {
   await realDirectory(workspacesDir,true);
   const safeId = id ? validateId(id) : null;
-  await atomicWrite(join(workspacesDir,'active.json'),JSON.stringify({id:safeId,updatedAt:new Date().toISOString()},null,2)+'\n');
+  // Once a saved project is detached, its remaining working files are not the
+  // original unsaved workspace. Never expose that older workspace's backups.
+  const recovery = safeId ? {} : { recovery: '.detached-'+randomUUID() };
+  if(recovery.recovery)await realDirectory(join(workspacesDir,recovery.recovery),true);
+  await atomicWrite(join(workspacesDir,'active.json'),JSON.stringify({id:safeId,...recovery,updatedAt:new Date().toISOString()},null,2)+'\n');
   return safeId;
+}
+
+// Named projects own their recovery records. The original unsaved project
+// retains its legacy backup paths until a saved project has been detached.
+// Old active markers did not track a detached recovery directory; do not guess
+// which blog their shared backups belonged to. Preserve the bytes, but start a
+// fresh detached recovery namespace instead.
+export async function workspaceRecoveryDirectory(workspacesDir) {
+  try{await realDirectory(workspacesDir);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  let raw;
+  try{raw=JSON.parse(await readWorkspaceFile(join(workspacesDir,'active.json')));}
+  catch(e){if(e.code==='ENOENT')return null;throw Object.assign(new Error('Invalid active workspace marker'),{status:409});}
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Object.assign(new Error('Invalid active workspace marker'),{status:409});
+  if(raw.id!==null){
+    const id=validateId(raw.id),dir=join(workspacesDir,id);
+    await realDirectory(dir);
+    const meta=JSON.parse(await readWorkspaceFile(join(dir,'meta.json')));
+    if(meta.id!==id)throw Object.assign(new Error('Workspace ID mismatch'),{status:409});
+    const recovery=join(dir,'.recovery');await realDirectory(recovery,true);return recovery;
+  }
+  if(raw.recovery===undefined){
+    // Older markers with id:null mean a saved project was detached. A fixed
+    // legacy namespace avoids concurrent first-access migration writes.
+    const recovery=join(workspacesDir,'.detached-legacy');
+    await realDirectory(recovery,true);return recovery;
+  }
+  if(typeof raw.recovery!=='string'||!DETACHED_RECOVERY.test(raw.recovery))throw Object.assign(new Error('Invalid detached recovery marker'),{status:409});
+  const recovery=join(workspacesDir,raw.recovery);await realDirectory(recovery,true);return recovery;
 }
 
 export async function listWorkspaces(workspacesDir) {
