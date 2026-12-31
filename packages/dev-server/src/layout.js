@@ -407,9 +407,56 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     }).join('\n')).join('\n');
     if(css){const style=document.createElement('style');style.textContent=css;document.head.insertBefore(style,document.querySelector('[data-template-skin]')||document.querySelector('[data-studio-canvas-colors]'));}
   } catch (_) { /* CSSOM unavailable: authored template-skin & semantic fallback still render. */ }
+  // A separate narrowly scoped gesture bridge operates only in expanded mode,
+  // even in WebViews where native page pinch is disabled. Coordinates reported
+  // by screenX/Y are stable while the parent scales the frame.
+  let expanded=false,scale=1,touch=null,suppressClickUntil=0;
+  const gesture=(action,values)=>parent.postMessage({channel:'bls-layout-gesture',nonce,revision,action,...values},parentOrigin);
+  const touchDistance=(a,b)=>Math.hypot(a.screenX-b.screenX,a.screenY-b.screenY);
+  const setTouch=list=>{
+    if(list.length>=2)touch={kind:'pinch',distance:touchDistance(list[0],list[1])};
+    else if(list.length===1)touch={kind:'single',x:list[0].screenX,y:list[0].screenY,moved:false};
+    else touch=null;
+  };
+  addEventListener('message',event=>{
+    const msg=event.data;
+    if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-gesture-state'||msg.nonce!==nonce||msg.revision!==revision||typeof msg.expanded!=='boolean'||!Number.isFinite(msg.scale)||msg.scale<=0||msg.scale>2)return;
+    expanded=msg.expanded;scale=msg.scale;document.documentElement.style.touchAction=expanded?'none':'';
+    document.body.style.touchAction=expanded?'none':'';
+    if(!expanded){touch=null;suppressClickUntil=0;}
+    if(expanded&&Number.isFinite(msg.scrollY)&&msg.scrollY>=0)window.scrollTo(0,msg.scrollY);
+  });
+  addEventListener('touchstart',event=>{
+    if(!expanded)return;
+    setTouch(event.touches);
+    if(event.touches.length>=2){event.preventDefault();suppressClickUntil=performance.now()+600;}
+  },{passive:false});
+  addEventListener('touchmove',event=>{
+    if(!expanded||!touch)return;
+    const list=event.touches;
+    if(list.length>=2){
+      if(touch.kind!=='pinch'){setTouch(list);return;}
+      const a=list[0],b=list[1],distance=touchDistance(a,b),factor=distance/touch.distance;
+      if(distance>5&&touch.distance>5&&Number.isFinite(factor)){
+        event.preventDefault();gesture('pinch',{factor,x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,scrollY:window.scrollY});
+        touch.distance=distance;suppressClickUntil=performance.now()+600;
+      }
+    }else if(list.length===1){
+      if(touch.kind!=='single'){setTouch(list);return;}
+      const a=list[0],dx=a.screenX-touch.x,dy=a.screenY-touch.y;
+      if(touch.moved||Math.hypot(dx,dy)>4){event.preventDefault();touch.moved=true;touch.x=a.screenX;touch.y=a.screenY;gesture('pan',{dx});window.scrollBy(0,-dy/scale);suppressClickUntil=performance.now()+350;}
+    }
+  },{passive:false});
+  const endTouch=event=>{if(!expanded)return;if(touch?.kind==='pinch'||touch?.moved){event.preventDefault();suppressClickUntil=performance.now()+350;}setTouch(event.touches);};
+  addEventListener('touchend',endTouch,{passive:false});addEventListener('touchcancel',endTouch,{passive:false});
+  addEventListener('wheel',event=>{
+    if(!expanded||!event.ctrlKey)return;event.preventDefault();
+    gesture('pinch',{factor:Math.exp(Math.max(-100,Math.min(100,-event.deltaY))*.008),x:event.clientX,y:event.clientY,scrollY:window.scrollY});
+  },{passive:false});
   const send=(action,id)=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id},parentOrigin);
   document.addEventListener('click',event=>{
     const button=event.target.closest('button[data-bls-action]');
+    if(expanded&&performance.now()<suppressClickUntil){event.preventDefault();return;}
     if(button&&!button.disabled)send(button.dataset.blsAction,button.dataset.blsId);
   });
   addEventListener('message',event=>{

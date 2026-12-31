@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const html=readFileSync(new URL('../apps/dashboard/index.html',import.meta.url),'utf8');
-const source=html.match(/let layoutFullscreenScrollY=0;\nfunction setLayoutFullscreen\(expanded\)\{[\s\S]*?\n\}(?=\nlayoutFullscreenButton\.addEventListener)/)?.[0];
+const source=html.match(/let layoutFullscreenScrollY=0[^;]*;\nfunction setLayoutFullscreen\(expanded\)\{[\s\S]*?\n\}(?=\nlayoutFullscreenButton\.addEventListener)/)?.[0];
 assert.ok(source,'fullscreen controller is available in the dashboard');
 const mock=(active=true)=>{
   const classes=new Set(),nodes=new Map();
@@ -15,7 +15,7 @@ const mock=(active=true)=>{
   const scrolls=[],sizes=[],toasts=[];
   const ctx={document:{documentElement:{classList:{contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)}}},
     window:{scrollY:245,scrollTo:(x,y)=>scrolls.push([x,y]),StudioToast:{refreshPosition:()=>toasts.push(1)}},
-    layoutPanel:{classList:{contains:()=>active}},
+    layoutPanel:{classList:{contains:()=>active}},layoutCanvasZoom:.85,canvasScroll:{scrollLeft:71},
     layoutFullscreenButton:element('layout-fullscreen'),byId:element,
     requestAnimationFrame:fn=>fn(),fitLayoutCanvas:()=>sizes.push(1)};
   runInNewContext(source+'\nthis.setExpanded=setLayoutFullscreen;',ctx);
@@ -27,12 +27,12 @@ test('full viewport layout preserves its live workspace, toggle is reversible an
   assert.equal(x.element('layout-fullscreen').attrs['aria-pressed'],'true');
   assert.equal(x.element('layout-fullscreen-enter-label').hidden,true);
   assert.equal(x.element('layout-fullscreen-exit-label').hidden,false);
-  assert.deepEqual(x.scrolls,[]);x.ctx.setExpanded(true);assert.equal(x.sizes.length,1);
+  assert.deepEqual(x.scrolls,[]);assert.equal(x.ctx.layoutCanvasZoom,null);assert.equal(x.ctx.canvasScroll.scrollLeft,0);x.ctx.setExpanded(true);assert.equal(x.sizes.length,1);
   x.ctx.window.scrollY=0;x.ctx.setExpanded(false);
   assert.equal(x.classes.has('layout-expanded'),false);
   assert.equal(x.element('layout-fullscreen').attrs['aria-pressed'],'false');
   assert.equal(x.element('layout-fullscreen-enter-label').hidden,false);
-  assert.deepEqual(x.scrolls,[[0,245]]);assert.equal(x.sizes.length,2);assert.equal(x.toasts.length,2);
+  assert.deepEqual(x.scrolls,[[0,245]]);assert.equal(x.ctx.layoutCanvasZoom,.85);assert.equal(x.ctx.canvasScroll.scrollLeft,71);assert.equal(x.sizes.length,2);assert.equal(x.toasts.length,2);
   assert.doesNotMatch(source,/refreshLayoutCanvas|requestFullscreen|\.src\s*=/);
 });
 test('cannot expand a hidden layout tab; scoped CSS leaves its sticky action controls reachable',()=>{

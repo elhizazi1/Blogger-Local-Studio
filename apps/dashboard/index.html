@@ -966,7 +966,7 @@ html.layout-expanded [data-section="layout"]>.panel-head{flex:0 0 auto;margin:0;
 html.layout-expanded [data-section="layout"]>.lead,html.layout-expanded .layout-canvas-hint{display:none}
 html.layout-expanded .layout-mode-bar{margin:0;flex:0 0 auto}
 html.layout-expanded .layout-canvas-wrap{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;padding:0}
-html.layout-expanded .layout-canvas-tools,html.layout-expanded .layout-pan{flex-shrink:0}
+html.layout-expanded .layout-canvas-tools,html.layout-expanded .layout-pan{display:none!important}
 html.layout-expanded .layout-canvas-scroll{flex:1 1 0;height:auto;min-height:0;max-height:none}
 html.layout-expanded #layout-board{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
 html.layout-expanded .layout-actions{position:relative;bottom:auto;inset:auto;flex:0 0 auto;margin:0;padding:5px}
@@ -2191,13 +2191,16 @@ const layoutModeList=byId('layout-mode-list'),layoutModeCanvas=byId('layout-mode
 let layoutViewMode='canvas',layoutCanvasZoom=matchMedia('(max-width:720px)').matches?.85:null,layoutCanvasActualZoom=1,layoutCanvasNonce='',layoutCanvasReady=false;
 const canvasScroll=byId('layout-canvas-scroll'),canvasViewport=byId('layout-canvas-viewport');
 const layoutPanel=document.querySelector('[data-section="layout"]'),layoutFullscreenButton=byId('layout-fullscreen');
-let layoutFullscreenScrollY=0;
+let layoutFullscreenScrollY=0,layoutFullscreenNormalZoom=null,layoutFullscreenNormalPan=0;
 function setLayoutFullscreen(expanded){
   const root=document.documentElement;
   if(root.classList.contains('layout-expanded')===expanded)return;
   if(expanded){
     if(!layoutPanel.classList.contains('active'))return;
     layoutFullscreenScrollY=window.scrollY;
+    layoutFullscreenNormalZoom=layoutCanvasZoom;layoutFullscreenNormalPan=canvasScroll.scrollLeft;layoutCanvasZoom=null;
+  }else{
+    layoutCanvasZoom=layoutFullscreenNormalZoom;
   }
   root.classList.toggle('layout-expanded',expanded);
   layoutFullscreenButton.setAttribute('aria-pressed',String(expanded));
@@ -2208,7 +2211,7 @@ function setLayoutFullscreen(expanded){
   byId('layout-fullscreen-enter-label').hidden=expanded;
   byId('layout-fullscreen-exit-label').hidden=!expanded;
   // Keep the same live iframe and model. Only its available viewport changes.
-  requestAnimationFrame(()=>{fitLayoutCanvas();if(!expanded)window.scrollTo(0,layoutFullscreenScrollY);window.StudioToast?.refreshPosition();});
+  requestAnimationFrame(()=>{fitLayoutCanvas();canvasScroll.scrollLeft=expanded?0:layoutFullscreenNormalPan;if(!expanded)window.scrollTo(0,layoutFullscreenScrollY);window.StudioToast?.refreshPosition();});
 }
 layoutFullscreenButton.addEventListener('click',()=>setLayoutFullscreen(!document.documentElement.classList.contains('layout-expanded')));
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.documentElement.classList.contains('layout-expanded')&&!document.querySelector('dialog[open]')){event.preventDefault();setLayoutFullscreen(false);layoutFullscreenButton.focus({preventScroll:true});}});
@@ -2216,7 +2219,8 @@ function fitLayoutCanvas(){
   if(layoutViewMode!=='canvas'||!canvasScroll.clientWidth)return;
   const virtualWidth=Math.max(1100,canvasScroll.clientWidth);
   const fit=Math.min(1,canvasScroll.clientWidth/virtualWidth);
-  const scale=layoutCanvasZoom===null?fit:Math.max(.25,Math.min(1.5,layoutCanvasZoom));
+  const expanded=document.documentElement.classList.contains('layout-expanded');
+  const scale=layoutCanvasZoom===null?fit:Math.max(expanded?fit:.25,Math.min(1.5,layoutCanvasZoom));
   layoutCanvasActualZoom=scale;
   const virtualHeight=Math.max(480,Math.floor(canvasScroll.clientHeight/scale));
   canvasViewport.style.width=Math.ceil(virtualWidth*scale)+'px';
@@ -2227,6 +2231,7 @@ function fitLayoutCanvas(){
   byId('layout-zoom-value').textContent=Math.round(scale*100)+'%';
   byId('layout-zoom-fit').setAttribute('aria-pressed',String(layoutCanvasZoom===null));
   byId('layout-zoom-out').disabled=scale<=.2501;byId('layout-zoom-in').disabled=scale>=1.499;
+  syncCanvasGesture();
 }
 byId('layout-zoom-fit').addEventListener('click',()=>{layoutCanvasZoom=null;canvasScroll.scrollLeft=0;fitLayoutCanvas();});
 byId('layout-zoom-out').addEventListener('click',()=>{layoutCanvasZoom=Math.max(.25,layoutCanvasActualZoom-.15);fitLayoutCanvas();});
@@ -2243,6 +2248,26 @@ function refreshLayoutCanvas(){
   const params=new URLSearchParams({r:layout.revision,n:layoutCanvasNonce,lang:window.StudioI18n?.language||document.documentElement.lang||'ar',theme});
   layoutCanvas.src='/__studio/layout-preview?'+params;
 }
+// The sandboxed child forwards only finite touch deltas. It cannot navigate or
+// resize arbitrary Studio UI. The normal editor keeps its original zoom controls.
+function syncCanvasGesture(scrollY){
+  if(!layoutCanvasReady||!layout||layoutViewMode!=='canvas')return;
+  const expanded=document.documentElement.classList.contains('layout-expanded');
+  layoutCanvas.contentWindow?.postMessage({channel:'bls-layout-gesture-state',nonce:layoutCanvasNonce,revision:layout.revision,expanded,scale:layoutCanvasActualZoom,...(Number.isFinite(scrollY)?{scrollY}:{} )},'*');
+}
+window.addEventListener('message',event=>{
+  const msg=event.data;
+  if(event.source!==layoutCanvas.contentWindow||event.origin!=='null'||!msg||msg.channel!=='bls-layout-gesture'||msg.nonce!==layoutCanvasNonce||msg.revision!==layout?.revision||!layoutCanvasReady||layoutViewMode!=='canvas'||!document.documentElement.classList.contains('layout-expanded'))return;
+  if(msg.action==='pan'&&Number.isFinite(msg.dx)&&Math.abs(msg.dx)<=2000){canvasScroll.scrollLeft-=msg.dx;return;}
+  if(msg.action!=='pinch'||![msg.factor,msg.x,msg.y,msg.scrollY].every(Number.isFinite)||msg.factor<=0||msg.factor>5||msg.x<0||msg.y<0||msg.scrollY<0)return;
+  const old=layoutCanvasActualZoom,fit=Math.min(1,canvasScroll.clientWidth/Math.max(1100,canvasScroll.clientWidth));
+  const next=Math.max(fit,Math.min(1.5,old*msg.factor));if(Math.abs(next-old)<.0001)return;
+  const iframeRect=layoutCanvas.getBoundingClientRect(),scrollRect=canvasScroll.getBoundingClientRect(),anchor=iframeRect.left-scrollRect.left+msg.x*old;
+  layoutCanvasZoom=Math.abs(next-fit)<.0001?null:next;fitLayoutCanvas();
+  const viewportRect=canvasViewport.getBoundingClientRect();
+  canvasScroll.scrollLeft+=viewportRect.left-scrollRect.left+msg.x*layoutCanvasActualZoom-anchor;
+  syncCanvasGesture(Math.max(0,msg.scrollY+msg.y*(1-old/layoutCanvasActualZoom)));
+});
 const mayAddCanvasWidget=section=>section.showAddElement&&(!section.maxWidgets||section.widgets.length<section.maxWidgets);
 function syncCanvasState(){
   if(!layoutCanvasReady||!layout||layoutViewMode!=='canvas')return;
@@ -2274,7 +2299,7 @@ addForm.addEventListener('submit',async event=>{
 window.addEventListener('message',event=>{
   const msg=event.data;
   if(event.source!==layoutCanvas.contentWindow||event.origin!=='null'||!msg||msg.channel!=='bls-layout'||msg.nonce!==layoutCanvasNonce||msg.revision!==layout?.revision||layoutViewMode!=='canvas'||typeof msg.id!=='string')return;
-  if(msg.action==='ready'){layoutCanvasReady=true;syncCanvasState();return;}
+  if(msg.action==='ready'){layoutCanvasReady=true;syncCanvasState();syncCanvasGesture();return;}
   if(!layoutCanvasReady||layoutBusy||layoutStale||!layout?.editable)return;
   if(msg.action==='add'){const section=layout.sections.find(s=>s.id===msg.id);if(section)openCanvasAdd(section);return;}
   if(msg.action!=='edit'&&msg.action!=='visibility')return;
