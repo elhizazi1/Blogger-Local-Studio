@@ -106,3 +106,25 @@ test('advanced blog settings survive reload and optional post count can be reset
  const reset=(await (await call('/__studio/api/data')).json()).blog;
  assert.equal(reset.postsPerPage,undefined);assert.equal(reset.metaDescription,extra.metaDescription);
 }));
+
+
+test('numeric IDs supported by local content imports remain editable and deletable by URL string',()=>fixture(async({call,root})=>{
+ const file=join(root,'fixtures/data/blog.json'),db=JSON.parse(await readFile(file,'utf8'));
+ db.posts[0].id=12345;await writeFile(file,JSON.stringify(db));
+ const previous=db.posts[0],payload={title:'Numeric ID post',summary:previous.summary||'',url:previous.url,published:String(previous.published).slice(0,10),labels:previous.labels||[],body:'<p>Numeric body</p>'};
+ const updated=await call('/__studio/api/posts/12345','PUT',payload);
+ assert.equal(updated.status,200,await updated.clone().text());
+ assert.equal((await updated.json()).id,12345,'do not rewrite existing identifiers');
+ assert.match(await (await call(previous.url)).text(),/Numeric ID post/);
+ const latest=JSON.parse(await readFile(file,'utf8')),ambiguous=JSON.stringify({...latest,posts:[...latest.posts,{...latest.posts[0],id:'12345',url:'/posts/another-id'}]});
+ await writeFile(file,ambiguous);
+ for(const method of ['PUT','DELETE']){
+  const conflict=await call('/__studio/api/posts/12345',method,method==='PUT'?payload:undefined);
+  assert.equal(conflict.status,409);assert.match((await conflict.json()).error,/Ambiguous post ID/);
+  assert.equal(await readFile(file,'utf8'),ambiguous);
+ }
+ await writeFile(file,JSON.stringify(latest));
+ const removed=await call('/__studio/api/posts/12345','DELETE');
+ assert.equal(removed.status,200);assert.equal((await removed.json()).id,12345);
+ assert.ok(!(await (await call('/__studio/api/data')).json()).posts.some(p=>p.id===12345));
+}));

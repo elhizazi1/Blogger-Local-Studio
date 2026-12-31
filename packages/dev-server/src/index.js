@@ -742,7 +742,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
         const match = /^\/__studio\/api\/posts\/([^/]+)$/.exec(url.pathname);
         if (match && ['PUT','DELETE'].includes(request.method)) {
           const input = request.method === 'PUT' ? await readBody(request) : null;
-          const result = await save(async () => { const db = await readDatabase(); const index = db.posts.findIndex(p => p.id === decodeURIComponent(match[1])); if (index < 0) throw Object.assign(new Error('Post not found'), {status:404}); const previous = db.posts[index]; if (request.method === 'PUT') db.posts[index] = { ...previous, ...validatePost(input, db.posts, previous) }; else db.posts.splice(index, 1); await persist(db); return { id: previous.id, deleted: request.method === 'DELETE' }; }); notify(); sendJSON(response, 200, result); return;
+          const result = await save(async () => { const db = await readDatabase(); const id=decodeURIComponent(match[1]);const index=db.posts.findIndex(p=>String(p.id)===id);if(index<0)throw Object.assign(new Error('Post not found'),{status:404});if(db.posts.some((p,i)=>i!==index&&String(p.id)===id))throw Object.assign(new Error('Ambiguous post ID; repair duplicate identifiers before editing'),{status:409});const previous=db.posts[index]; if (request.method === 'PUT') db.posts[index] = { ...previous, ...validatePost(input, db.posts, previous) }; else db.posts.splice(index, 1); await persist(db); return { id: previous.id, deleted: request.method === 'DELETE' }; }); notify(); sendJSON(response, 200, result); return;
         }
         // Static Pages CRUD
         if (url.pathname === '/__studio/api/pages' && request.method === 'GET') {
