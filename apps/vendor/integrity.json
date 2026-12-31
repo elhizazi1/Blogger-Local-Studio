@@ -1,0 +1,94 @@
+{
+  "sources": [
+    [
+      "aos",
+      "2.3.4",
+      "MIT",
+      "sha512-zh/ahtR2yME4I51z8IttIt4lC1Nw0ktsFtmeDzID1m9naJnWXhCoARaCgNOGXb5CLy3zm+wqmRAEgMYB5E2HUw==",
+      "https://registry.npmjs.org/aos/-/aos-2.3.4.tgz"
+    ],
+    [
+      "swiper",
+      "10.3.1",
+      "MIT",
+      "sha512-24Wk3YUdZHxjc9faID97GTu6xnLNia+adMt6qMTZG/HgdSUt4fS0REsGUXJOgpTED0Amh/j+gRGQxsLayJUlBQ==",
+      "https://registry.npmjs.org/swiper/-/swiper-10.3.1.tgz"
+    ],
+    [
+      "bootstrap",
+      "5.3.0",
+      "MIT",
+      "sha512-UnBV3E3v4STVNQdms6jSGO2CvOkjUMdDAVR2V5N4uCMdaIkaQjbcEAMqRimDHIs4uqBYzDAKCQwCB+97tJgHQw==",
+      "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.0.tgz"
+    ],
+    [
+      "@fortawesome/fontawesome-free",
+      "6.4.0",
+      "(CC-BY-4.0 AND OFL-1.1 AND MIT)",
+      "sha512-0NyytTlPJwB/BF5LtRV8rrABDbe3TdTXqNB3PdZ+UUUZAEIrdOJdmABqKjt4AXwIoJNaRVVZEXxpNrqvE1GAYQ==",
+      "https://registry.npmjs.org/@fortawesome/fontawesome-free/-/fontawesome-free-6.4.0.tgz"
+    ]
+  ],
+  "files": [
+    {
+      "file": "aos-2.3.4/aos.js",
+      "sha256": "a5005b2e414770fd5ccb40bc221a12771966d02b5c1f9c89da48bd8e3811d377"
+    },
+    {
+      "file": "aos-2.3.4/aos.css",
+      "sha256": "1aa8845fd06e475aefe733d4e55b36a92fcd487975049c8172341827ac9cc03e"
+    },
+    {
+      "file": "aos-2.3.4/LICENSE",
+      "sha256": "4d1f9c2c1c7597f1d3bb3c29aaa4e832cfc264737bccac42543486f6d202ea28"
+    },
+    {
+      "file": "bootstrap-5.3.0/bootstrap.min.css",
+      "sha256": "7f1d37f0d90b6385354c2ac10e2bb91563c46bd7a266ed351222ebcac8496c2a"
+    },
+    {
+      "file": "bootstrap-5.3.0/bootstrap.bundle.min.js",
+      "sha256": "aa53d582f97eb594c2a5cc5824574707f9ba9837bce3046bfa5f3556860f4e04"
+    },
+    {
+      "file": "bootstrap-5.3.0/LICENSE",
+      "sha256": "3d0b0c88216e4752b9afd3d24e36faaf27873b5a45a61458bb3c83e794c26832"
+    },
+    {
+      "file": "swiper-10.3.1/swiper-bundle.min.js",
+      "sha256": "d3422c182871135666da685419bbed480a08f51fead9546fb95965a6e47450a3"
+    },
+    {
+      "file": "swiper-10.3.1/swiper-bundle.min.css",
+      "sha256": "79a42e24b867ff52d9e4d766b96d8882c83f18e7442408a41c4b09a043dffccb"
+    },
+    {
+      "file": "swiper-10.3.1/LICENSE",
+      "sha256": "99f08e3e3ee0799fe1488fcbcb41dc933b14873e9556693209daf9e1007601d6"
+    },
+    {
+      "file": "fontawesome-6.4.0/css/all.min.css",
+      "sha256": "1edb1725a9ea8ca4dcf2f5508cee183218aa1685e47c1b23056717f754f58ebf"
+    },
+    {
+      "file": "fontawesome-6.4.0/LICENSE.txt",
+      "sha256": "0aa8f86525273b2efa4f40f4272a188e187704252170e979dc06879adf68d43c"
+    },
+    {
+      "file": "fontawesome-6.4.0/webfonts/fa-brands-400.woff2",
+      "sha256": "748332090c4b8e20f95d0ff59f0be20fa9c889359d3b36d4b886d73376054207"
+    },
+    {
+      "file": "fontawesome-6.4.0/webfonts/fa-regular-400.woff2",
+      "sha256": "8e7e5ea1b15f62ab14dbd41768e8fbcd21cc859a4ea5da812457ee714299fb35"
+    },
+    {
+      "file": "fontawesome-6.4.0/webfonts/fa-solid-900.woff2",
+      "sha256": "7152a6933ee3d690ec2af3d09da9d701723d16aa3410a6d80f28ff8866f3b880"
+    },
+    {
+      "file": "fontawesome-6.4.0/webfonts/fa-v4compatibility.woff2",
+      "sha256": "694a17c3d9d6c05f8aac63c544615552a4b220e9a4de863d87341a6bcfc1bc8d"
+    }
+  ]
+}

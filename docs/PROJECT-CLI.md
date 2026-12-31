@@ -1,0 +1,61 @@
+# Blogger Local Studio CLI and project folders
+
+Blogger Local Studio can be installed once and started from a regular project directory rather than copying the Studio engine into every project. It requires Node.js 20.11+ and npm. On Termux, projects in the app's own home directory do not require Android shared-storage permission or root. Studio does not grant access to otherwise inaccessible files.
+
+## Install once
+
+From a directory containing the official release package:
+
+```sh
+npm install -g ./blogger-local-studio-1.0.0.tgz
+```
+
+The local package has no external dependencies. `bls --version` identifies the installed release. Use your user-writable npm prefix. A system-wide Linux prefix may require administrator access; use a user-owned npm prefix instead. Termux normally uses its own writable prefix.
+
+Use the package's trusted release URL when published if the archive cannot be accessed by a file picker. A local install does not publish anything to npm or Blogger.
+
+## Existing theme
+
+Open a project folder containing a Blogger XML file. Start:
+
+```sh
+bls start
+```
+
+The CLI prefers `theme.xml` (or a previously selected theme), recognizes a single XML file regardless of its filename, and asks for an explicit choice if several XMLs are ambiguous.
+
+```sh
+bls start --theme "My Blogger Theme.xml"
+bls start --project "/path/to/blog-project" --theme "theme.xml"
+```
+
+Use `bls start --online` for public URL import and Google authorization. Start in offline mode by default. In an empty folder run `bls init` to create an original starter theme, then `bls start`. Existing themes are never overwritten by initialization. `PORT=4180 bls start` selects another port. The ZIP's existing `npm start` workflow still works.
+
+## Work with local files from the browser
+
+The **Developer Tools → Projects and Plugins → Local project files** panel shows files in the selected project root and conventional folders such as `imports/`, `themes/`, `templates/`, `content/`, `posts/`, `pages/`, `plugins/`, and `exports/`. No browser-level file permission or direct browsing of Android private storage is needed. The server lists only supported candidates; it never executes filesystem content.
+
+- **Theme XML:** import a selected local XML file after confirmation. Studio replaces the active project theme, keeping the previous XML in history. The selected original import file is not modified. External editor saves to the active XML are reflected in preview.
+- **Plugin ZIP or unpacked SDK folder:** save the package to the library, or install it (disabled by default). Permission review and explicit activation are still required. The source package remains in the project.
+- **Posts and pages:** import Studio JSON exports (or a correctly shaped `posts.json` / `pages.json` array). Merge by stable ID and URL; duplicates and conflicts are skipped, not silently overwritten.
+- **Content backup:** restore a complete Studio JSON blog backup after confirmation. This replaces local content only, never the hosted Blogger blog. Previous content is retained as a local backup and selectable in the panel.
+- **Export:** theme XML, posts JSON, pages JSON, full content JSON, or plugin-library ZIP. Files are written to `exports/` in the selected project with unique filenames; existing exports are not overwritten. JSON exports include metadata and a manifest of local images, stored in the companion `exports/assets/` folder. Copy that folder alongside the JSON when transferring a content export. Missing local assets are reported. Extract a plugin-library backup into `imports/` to restore its individual packages.
+- Source XML, plugin and content operations are bounded (5 MiB XML, 2 MiB plugin ZIP, 20 MiB content JSON, 5,000 items per list, up to 400 local image files and 256 MiB total image export). Oversize, invalid, stale, symlinked or escaping files are rejected. The project file interface remains loopback-only even with LAN preview enabled.
+
+## Directory layout
+
+```text
+my-blog/
+├── theme.xml                  # active Blogger XML; edit with any local editor
+├── imports/                   # optional XML, ZIP, plugin folders, Studio JSON
+├── exports/                   # generated exports and companion assets
+└── .bls/                      # local content, images, history, workspaces, library
+    ├── project.json            # remembers the selected theme
+    ├── fixtures/
+    ├── plugins/
+    └── plugin-library/
+```
+
+The engine stays in the npm installation. Each selected folder has independent content, working data, backups, plugins and archives. The authenticated Google account configuration is shared through the user's private home directory `~/.bls-studio/auth/`, not placed into shared-storage project folders. Source-ZIP startup now uses the same private home directory. Legacy project-local .bls-auth/ files are neither migrated nor deleted automatically; sign in again if they were used. Offline local editing can proceed without a writable private home, but account connection requires private writable storage. A Google OAuth client is preconfigured; public account access depends on its Google audience status.
+
+Local data and exports may contain drafts and private blog content. Studio creates a local .gitignore in its state and export directories; review exports before sharing or moving them into version control. A public site may provide its content via feeds, but the original Blogger theme XML is available only as a separate theme backup in Blogger (the official Blogger API does not expose the original XML). Import that XML separately.

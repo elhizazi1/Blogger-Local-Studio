@@ -1,0 +1,265 @@
+{
+  "blog": {
+    "title": "Preview Magazine",
+    "description": "Ten sample articles for testing Blogger templates locally. News stories and names are fictional.",
+    "url": "http://127.0.0.1:4173",
+    "language": "en",
+    "authorName": "The Preview Magazine team",
+    "languageDirection": "ltr"
+  },
+  "view": {
+    "isHomepage": true
+  },
+  "posts": [
+    {
+      "id": "101",
+      "title": "An offline development kit",
+      "summary": "How do you set up a local workspace that keeps its references and tests useful when the connection drops?",
+      "snippet": "How do you set up a local workspace that keeps its references and tests useful when the connection drops?",
+      "body": "<p>An hour before we were due to review the new release, the connection dropped. We could easily have put the work off, but the project already had sample data, short documentation, and a copy of its tests. We reviewed the article layout without relying on any external account.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/a386a4cdc1cb9feb3afa.svg\" width=\"1200\" height=\"675\" alt=\"A computer and local files lit in purple\" decoding=\"async\"/><figcaption>Your tools stay close even when the network is gone.</figcaption></figure>\n<h2>What belongs in the local workspace?</h2>\n<p>Start with the files you need in the first ten minutes: startup instructions, a small dataset for testing lists, and a short sequence that reproduces the problem. Keep a clear record of where these files came from so they don’t turn into a forgotten copy.</p>\n<h3>Practical checks</h3><ul><li>Try starting from a fresh folder that has never held the project.</li><li>Test the home page, an article, and an empty state.</li><li>Document what needs a connection instead of hiding it behind a loading screen.</li></ul>\n<h2>A practical check before you travel</h2>\n<p>Go offline for a few minutes and start again. If you can open the interface, move around it, and tell whether the result is correct, your local setup is useful on a long trip as well as in a quick review.</p>",
+      "url": "/posts/offline-first",
+      "labels": [
+        "Technology",
+        "Preview"
+      ],
+      "published": "2026-12-10T09:00:00Z",
+      "updated": "2026-12-10T12:30:00Z",
+      "author": {
+        "name": "Layla El Merini",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/a386a4cdc1cb9feb3afa.svg",
+      "thumbnail": "/__studio/assets/a386a4cdc1cb9feb3afa.svg",
+      "imageAlt": "A computer and local files lit in purple",
+      "allowComments": true
+    },
+    {
+      "id": "102",
+      "title": "Neighborhood library tries evening hours",
+      "summary": "A fictional news report about opening a reading room to people after work and school.",
+      "snippet": "A fictional news report about opening a reading room to people after work and school.",
+      "body": "<p>In this sample news report, the neighborhood library proposes opening its reading room on Tuesday and Thursday evenings for a month. It’s not just about adding hours. It gives people who can’t come during the day a quiet place to read.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/467e1ae50cc3368b9001.svg\" width=\"1200\" height=\"675\" alt=\"The illuminated front of a library under a night sky\" decoding=\"async\"/><figcaption>An imagined view of the library entrance on a reading night.</figcaption></figure>\n<h2>What does the program offer?</h2>\n<p>The reading corner will stay quiet, and a desk on the ground floor will help visitors borrow books and use the catalog. There’s no need to register, though seats at the reading session are limited.</p>\n<h2>How will the trial be reviewed?</h2>\n<p>The library will collect short comments in a suggestion box and count visitors by the hour. If attendance drops sharply after eight, it may move the reading session earlier rather than keep staff on duty longer than needed. All details in this report are fictional and intended for previewing.</p>",
+      "url": "/posts/night-library",
+      "labels": [
+        "Local News",
+        "Preview"
+      ],
+      "published": "2026-12-09T09:00:00Z",
+      "updated": "2026-12-09T12:30:00Z",
+      "author": {
+        "name": "Anas El Idrissi",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/467e1ae50cc3368b9001.svg",
+      "thumbnail": "/__studio/assets/467e1ae50cc3368b9001.svg",
+      "imageAlt": "The illuminated front of a library under a night sky",
+      "allowComments": true
+    },
+    {
+      "id": "103",
+      "title": "A morning by the river",
+      "summary": "A short journal entry about walking without headphones and listening to the city.",
+      "snippet": "A short journal entry about walking without headphones and listening to the city.",
+      "body": "<p>I went out before the bakeries opened. A single patch of light fell at the edge of the sidewalk, and under the bridge the water seemed slower than usual. I folded my headphones and put them in my pocket. For the first time in weeks, I hadn’t chosen what I was going to hear.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/be805be54ce073de139f.svg\" width=\"1200\" height=\"675\" alt=\"A winding path beside a river and hills at dawn\" decoding=\"async\"/><figcaption>An illustrated path in the colors of early morning.</figcaption></figure>\n<h2>On the bridge</h2>\n<p>The yellow line dividing the bike lane had cracked. I followed the cracks with my eyes, then heard a faint sound coming up behind me. A man on an old bicycle passed and waved as if the morning belonged to both of us.</p>\n<blockquote><p>Some places don’t change, but we never see them quite the same way twice.</p></blockquote>\n<h2>What I took home</h2>\n<p>I didn’t document the whole walk. I just drew a small curve on a blank page in my notebook. That evening I realized I remembered that walk better than many others I’d photographed.</p>",
+      "url": "/posts/walk-river",
+      "labels": [
+        "Journal",
+        "Preview"
+      ],
+      "published": "2026-12-08T09:00:00Z",
+      "updated": "2026-12-08T12:30:00Z",
+      "author": {
+        "name": "Maryam Al Salhi",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/be805be54ce073de139f.svg",
+      "thumbnail": "/__studio/assets/be805be54ce073de139f.svg",
+      "imageAlt": "A winding path beside a river and hills at dawn",
+      "allowComments": true
+    },
+    {
+      "id": "104",
+      "title": "When direction becomes part of design",
+      "summary": "A look at reviewing an Arabic interface that combines right-to-left layout and Latin text.",
+      "snippet": "A look at reviewing an Arabic interface that combines right-to-left layout and Latin text.",
+      "body": "<p>In the first mockup, the menu was on the right, but the back button told a different story. We started reviewing the interface by what users were trying to do, not by how many elements we had mirrored.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/b2be7e83bc1f5a077240.svg\" width=\"1200\" height=\"675\" alt=\"A design grid with elements pointing left and right\" decoding=\"async\"/><figcaption>A change in direction doesn’t mean flipping every element automatically.</figcaption></figure>\n<h2>Mixed-language text isn’t an exception</h2>\n<p>A title like “إعداد CSS في دقيقتين” (“Set up CSS in two minutes”) will come up often in an Arabic editor. Keep technical terms in their original script, and test the title alongside a number and a long link. Logical CSS properties such as <code>margin-inline-start</code> are easier than writing separate rules for each language.</p>\n<h3>Practical checks</h3><ul><li>Try Arabic titles alongside numeric dates.</li><li>Check where dots and symbols fall next to a link in Latin script.</li><li>Don’t mirror playback controls or icons with a fixed meaning without a good reason.</li></ul>\n<h2>A two-step test</h2>\n<p>Make the window smaller and try moving through the interface with the keyboard. If focus jumps from one side of the screen to the other, review the document order before changing the shape of the buttons.</p>",
+      "url": "/posts/rtl-design",
+      "labels": [
+        "Design",
+        "Preview"
+      ],
+      "published": "2026-12-07T09:00:00Z",
+      "updated": "2026-12-07T12:30:00Z",
+      "author": {
+        "name": "Yassine El Wakili",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/b2be7e83bc1f5a077240.svg",
+      "thumbnail": "/__studio/assets/b2be7e83bc1f5a077240.svg",
+      "imageAlt": "A design grid with elements pointing left and right",
+      "allowComments": true
+    },
+    {
+      "id": "105",
+      "title": "A school workshop measures the effect of shade",
+      "summary": "A simple classroom experiment that connects energy, measurement, and note-taking.",
+      "snippet": "A simple classroom experiment that connects energy, measurement, and note-taking.",
+      "body": "<p>The students carried a small teaching panel into the schoolyard and set it on a low table. This wasn’t a contest to get the highest reading. The goal was to find out how the building’s shadow affected a measurement repeated throughout the day.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/48d55621952164b970cc.svg\" width=\"1200\" height=\"675\" alt=\"A small solar panel and the sun above a schoolyard\" decoding=\"async\"/><figcaption>An illustration of the measuring equipment on the workshop table.</figcaption></figure>\n<h2>From the observation notebook</h2>\n<p>Each team drew the edges of the shadow at a different minute. Then they compared readings from the meter in the same spot and repeated the experiment in an open area. They recorded the time and place so that the number wouldn’t be read without context.</p>\n<h2>When the results disagree</h2>\n<p>Two teams got different readings. They noticed that one panel was tilted more than the other, so they ran the test again with the same angle. The discrepancy didn’t spoil the lesson. It became the most interesting question in the discussion.</p>",
+      "url": "/posts/workshop-solar",
+      "labels": [
+        "Education",
+        "Preview"
+      ],
+      "published": "2026-12-06T09:00:00Z",
+      "updated": "2026-12-06T12:30:00Z",
+      "author": {
+        "name": "Hala Benamar",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/48d55621952164b970cc.svg",
+      "thumbnail": "/__studio/assets/48d55621952164b970cc.svg",
+      "imageAlt": "A small solar panel and the sun above a schoolyard",
+      "allowComments": true
+    },
+    {
+      "id": "106",
+      "title": "A small garden on a long balcony",
+      "summary": "A personal experiment in managing water and shade for lightweight planters.",
+      "snippet": "A personal experiment in managing water and shade for lightweight planters.",
+      "body": "<p>I chose three planters instead of a whole row of plants. I put the mint by the door because I pass it every morning, and left the plant that likes light near the railing. That simple arrangement quickly showed me which corner got too hot.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/9bd27b5c945865e24b08.svg\" width=\"1200\" height=\"675\" alt=\"Pots of mint and basil next to a green window\" decoding=\"async\"/><figcaption>Each pot in the illustration has different needs for light and water.</figcaption></figure>\n<h2>Before you buy another pot</h2>\n<p>Watch where the light falls in the morning and at midday, and secure the planters in a safe spot. Feel a small handful of soil. If it’s still moist from the day before, there’s no need to water again.</p>\n<h2>A habit I can keep up</h2>\n<p>I put a small watering can by the door and dropped the schedule that reminded me every hour. A quiet routine was easier to keep: a quick look when I opened the window and a tidy-up of wilted leaves at the end of the week.</p>",
+      "url": "/posts/garden-balcony",
+      "labels": [
+        "Environment",
+        "Preview"
+      ],
+      "published": "2026-12-05T09:00:00Z",
+      "updated": "2026-12-05T12:30:00Z",
+      "author": {
+        "name": "Salma Akhraz",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/9bd27b5c945865e24b08.svg",
+      "thumbnail": "/__studio/assets/9bd27b5c945865e24b08.svg",
+      "imageAlt": "Pots of mint and basil next to a green window",
+      "allowComments": true
+    },
+    {
+      "id": "107",
+      "title": "Weekend market trials a new sorting system",
+      "summary": "A fictional news report on a small waste-sorting trial at a neighborhood market.",
+      "snippet": "A fictional news report on a small waste-sorting trial at a neighborhood market.",
+      "body": "<p>In this sample news report, the neighborhood market sets up three clearly marked places for cardboard, vegetable scraps, and mixed waste. The setup will be tried in one small area for four weeks before anyone decides whether to expand it.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/8709c86ef301098db2e5.svg\" width=\"1200\" height=\"675\" alt=\"Colorful market stalls and sorting bins under awnings\" decoding=\"async\"/><figcaption>An illustrated plan of a fictional market during opening hours.</figcaption></figure>\n<h2>What changes for stallholders?</h2>\n<p>The aisles stay as they are, but a sign near the exit shows stallholders what belongs in each bin. The bins are emptied after the market closes so they don’t crowd the working area during the day.</p>\n<h2>Did mixed waste actually go down?</h2>\n<p>There won’t be an answer on day one. The fictional committee will compare the four-week average with a similar earlier period. The point is to learn from the difference, not to declare success on the strength of one photograph.</p>",
+      "url": "/posts/community-market",
+      "labels": [
+        "Local News",
+        "Preview"
+      ],
+      "published": "2026-12-04T09:00:00Z",
+      "updated": "2026-12-04T12:30:00Z",
+      "author": {
+        "name": "Anas El Idrissi",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/8709c86ef301098db2e5.svg",
+      "thumbnail": "/__studio/assets/8709c86ef301098db2e5.svg",
+      "imageAlt": "Colorful market stalls and sorting bins under awnings",
+      "allowComments": true
+    },
+    {
+      "id": "108",
+      "title": "Taking our time with morning bread",
+      "summary": "A journal entry on getting the dough steps in order and keeping notes in the margin.",
+      "snippet": "A journal entry on getting the dough steps in order and keeping notes in the margin.",
+      "body": "<p>My favorite part is when we don’t do anything: cover the dough and wait. I keep a few notes on each bake in an old notebook, not to find a perfect number but to understand why today’s loaf looks different from the last one.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/05438bfb601f472da977.svg\" width=\"1200\" height=\"675\" alt=\"A loaf on a kitchen board with small bowls\" decoding=\"async\"/><figcaption>A warm-toned illustration of tools used in a morning routine.</figcaption></figure>\n<h2>Three notes by the oven</h2>\n<p>I measure before kneading, add the water gradually, and allow extra time if the room is cold. When I change just one thing, I can tell what it did to the texture.</p>\n<h3>Practical checks</h3><ul><li>Set out the tools and ingredients before mixing.</li><li>Write down the timing and how the dough feels instead of relying on memory.</li><li>Let the loaf cool on a rack before slicing.</li></ul>\n<h2>Taste isn’t the only test</h2>\n<p>The best recipe is the one I can make again on Saturday morning without feeling rushed. Sometimes a small shortcut in cleaning up matters to me more than an unexpected change in the crust.</p>",
+      "url": "/posts/morning-bread",
+      "labels": [
+        "Kitchen",
+        "Preview"
+      ],
+      "published": "2026-12-03T09:00:00Z",
+      "updated": "2026-12-03T12:30:00Z",
+      "author": {
+        "name": "Maryam Al Salhi",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/05438bfb601f472da977.svg",
+      "thumbnail": "/__studio/assets/05438bfb601f472da977.svg",
+      "imageAlt": "A loaf on a kitchen board with small bowls",
+      "allowComments": true
+    },
+    {
+      "id": "109",
+      "title": "The neighborhood archive, as told by photographs",
+      "summary": "A suggestion for preserving family photographs and their stories without publishing them automatically.",
+      "snippet": "A suggestion for preserving family photographs and their stories without publishing them automatically.",
+      "body": "<p>In an old box, I found a photograph of a street I know well. At first I couldn’t tell why it looked unfamiliar. Then I noticed a small tree on one corner and realized I stand under that same tree’s shade every morning now.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/9e878748e2fa49fea577.svg\" width=\"1200\" height=\"675\" alt=\"Photo frames and paper notes on a blue surface\" decoding=\"async\"/><figcaption>An illustrated archive for testing labels and long captions.</figcaption></figure>\n<h2>A description is more than a filename</h2>\n<p>Start with the place, an approximate date, and the name of someone who remembers the scene. If people disagree about the year, write down both versions instead of insisting on one.</p>\n<blockquote><p>An archive is first a family’s memory. Not everything we can save ought to be published.</p></blockquote>\n<h2>Privacy before sharing</h2>\n<p>Keep the original somewhere private and ask the people in the photograph for permission before showing a copy. If making something public would help, we can share the caption without having to publish the photograph itself.</p>",
+      "url": "/posts/slow-archive",
+      "labels": [
+        "Culture",
+        "Preview"
+      ],
+      "published": "2026-11-21T09:00:00Z",
+      "updated": "2026-11-21T12:30:00Z",
+      "author": {
+        "name": "Layla El Merini",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/9e878748e2fa49fea577.svg",
+      "thumbnail": "/__studio/assets/9e878748e2fa49fea577.svg",
+      "imageAlt": "Photo frames and paper notes on a blue surface",
+      "allowComments": true
+    },
+    {
+      "id": "110",
+      "title": "A notebook between the cloud and the device",
+      "summary": "A practical comparison of keeping a local copy and syncing your work when you can.",
+      "snippet": "A practical comparison of keeping a local copy and syncing your work when you can.",
+      "body": "<p>I jot down project notes on my phone on the go and review them on a bigger screen in the evening. At first I treated syncing as a backup. Then I deleted a paragraph, and the deletion reached both devices before I noticed.</p>\n<figure class=\"article-figure\"><img src=\"/__studio/assets/3c71fca58592124aee92.svg\" width=\"1200\" height=\"675\" alt=\"An open notebook between a cloud icon and a phone\" decoding=\"async\"/><figcaption>An illustration of a copy of your notes moving between two environments.</figcaption></figure>\n<h2>The difference between syncing and backing up</h2>\n<p>Syncing keeps devices in the same state. A backup preserves an older state you can return to. I test restoring a sample file instead of waiting to lose a real document before finding out whether it works.</p>\n<h2>A practical rule</h2>\n<p>Keep a clearly dated local export and leave temporary files out of sync. If you write offline, make sure your edits appear when you reconnect. A green indicator alone doesn’t prove the right version has arrived.</p>",
+      "url": "/posts/cloud-notebook",
+      "labels": [
+        "Technology",
+        "Preview"
+      ],
+      "published": "2026-11-20T09:00:00Z",
+      "updated": "2026-11-20T12:30:00Z",
+      "author": {
+        "name": "Yassine El Wakili",
+        "profileUrl": "/p/about"
+      },
+      "featuredImage": "/__studio/assets/3c71fca58592124aee92.svg",
+      "thumbnail": "/__studio/assets/3c71fca58592124aee92.svg",
+      "imageAlt": "An open notebook between a cloud icon and a phone",
+      "allowComments": true
+    }
+  ],
+  "pages": [
+    {
+      "id": "1",
+      "title": "About Preview Magazine",
+      "url": "/p/about",
+      "body": "<h2>About this sample</h2><p>This unpublished local magazine is for checking text direction, article layout, images, and labels across templates.</p><p>The news reports and names are fictional, and the illustrations are included locally.</p>",
+      "published": "2026-12-01T09:00:00Z"
+    }
+  ],
+  "comments": [
+    {
+      "id": "201",
+      "postId": "101",
+      "author": "Sample reader",
+      "published": "2026-12-10T10:15:00Z",
+      "body": "<p>Can we try the same setup on a slower device?</p>"
+    },
+    {
+      "id": "202",
+      "postId": "103",
+      "author": "Sample visitor",
+      "published": "2026-12-10T11:20:00Z",
+      "body": "<p>I liked how different the city’s rhythm feels in the morning.</p>"
+    }
+  ],
+  "widgets": {
+    "Blog1": {
+      "title": "Latest posts"
+    }
+  }
+}

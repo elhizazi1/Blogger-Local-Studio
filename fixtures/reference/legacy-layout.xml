@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html b:layoutsVersion="2" b:responsive="false" xmlns:b="http://www.google.com/2005/gml/b" xmlns:data="http://www.google.com/2005/gml/data" xmlns:expr="http://www.google.com/2005/gml/expr" expr:dir="data:blog.languageDirection">
+<head><title><data:blog.pageTitle/></title><b:skin><![CDATA[<Variable name="ink" default="#18445d"/>body { color:$ink }]]></b:skin></head>
+<body>
+  <b:section id="header">
+    <b:widget id="Header1" type="Header"><b:includable id="main"><h1><data:title/></h1></b:includable></b:widget>
+  </b:section>
+  <b:section id="main">
+    <b:widget id="Blog1" type="Blog">
+      <b:includable id="main"><b:loop var="p" index="i" values="data:posts"><b:include name="entry" data="p"/></b:loop></b:includable>
+      <b:includable id="entry" var="entry"><article><h2><data:entry.title/></h2><span class="legacy-author"><data:entry.author/></span><span class="modern-author"><data:entry.author.name/></span></article></b:includable>
+    </b:widget>
+  </b:section>
+  <b:section id="sidebar">
+    <b:widget id="HTML1" type="HTML"><b:includable id="main"><aside>Desktop legacy sidebar</aside></b:includable></b:widget>
+  </b:section>
+</body>
+</html>

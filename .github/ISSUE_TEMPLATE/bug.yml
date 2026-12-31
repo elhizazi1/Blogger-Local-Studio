@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a reproducible problem in Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not attach OAuth tokens, credentials, private blog data, or proprietary template files."
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Studio version, Node.js version, OS and browser (including Termux/Android when relevant).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or minimal authorized XML example

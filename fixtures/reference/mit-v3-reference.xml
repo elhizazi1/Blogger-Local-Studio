@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:defaultwidgetversion='2' b:layoutsVersion='3' b:responsive='true' expr:dir='data:blog.languageDirection' expr:lang='data:blog.locale' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <title><data:view.title.escaped/></title>
+  <b:include data='blog' name='all-head-content'/>
+  <b:skin><![CDATA[
+    <Group description="Theme Colors">
+      <Variable name="keycolor" description="Key Color" type="color" default="#1f5eff" value="#1f5eff"/>
+      <Variable name="body.background" description="Background" type="color" default="#ffffff" value="#ffffff"/>
+      <Variable name="body.text" description="Text Color" type="color" default="#1a1d21" value="#1a1d21"/>
+    </Group>
+    <Variable name="startSide" description="Start side" type="string" default="left" value="left"/>
+    <Variable name="endSide" description="End side" type="string" default="right" value="right"/>
+    body{margin:0;background:$(body.background);color:$(body.text);font-family:system-ui,-apple-system,sans-serif;line-height:1.6}
+    .page{max-width:1120px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 300px;gap:24px}
+    .sidebar-container{margin-$startSide:60px;padding-$endSide:12px}
+    .widget-content{padding:8px 0}
+    .post-outer-container{border-bottom:1px solid #e5e7eb;padding:16px 0}
+    .post-title a{color:$(keycolor);text-decoration:none}
+    .site-header{border-bottom:1px solid #e5e7eb;padding:20px 24px}
+    .site-footer{border-top:1px solid #e5e7eb;padding:20px 24px;text-align:center;color:#5f6672}
+  ]]></b:skin>
+</head>
+<body expr:class='data:blog.mobileClass'>
+  <header class='site-header'>
+    <b:section class='header' id='header' maxwidgets='1' name='Header' showaddelement='false'>
+      <b:widget id='Header1' locked='true' title='Reference Blog' type='Header' visible='true'/>
+    </b:section>
+    <b:section class='page_list_top' id='page_list_top' maxwidgets='1' name='Pages' showaddelement='false'>
+      <b:widget cond='!data:view.isError' id='PageList1' locked='false' title='Pages' type='PageList' visible='true'/>
+    </b:section>
+  </header>
+  <b:section class='search_top' id='search_top' maxwidgets='1' name='Search' showaddelement='false'>
+    <b:widget id='BlogSearch1' locked='false' title='Search' type='BlogSearch' visible='true'/>
+  </b:section>
+  <div class='page'>
+    <main>
+      <b:section class='ads' id='ads' maxwidgets='1' name='Top Banner' showaddelement='true'/>
+      <b:section class='page_body' id='page_body' name='Main Content' showaddelement='true'>
+        <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' visible='true'>
+          <b:includable id='main' var='this'><b:include name='super.main'/></b:includable>
+        </b:widget>
+      </b:section>
+    </main>
+    <aside class='sidebar-container'>
+      <b:section class='sidebar_top' id='sidebar_top' name='Sidebar Top' showaddelement='true'>
+        <b:widget id='Profile1' locked='false' title='من أنا' type='Profile' visible='true'/>
+      </b:section>
+      <b:section class='sidebar_bottom' id='sidebar_bottom' name='Sidebar Bottom' showaddelement='true'>
+        <b:widget id='BlogArchive1' locked='false' title='Archive' type='BlogArchive' visible='true'>
+          <b:widget-settings>
+            <b:widget-setting name='showStyle'>FLAT</b:widget-setting>
+            <b:widget-setting name='style'>FLAT</b:widget-setting>
+          </b:widget-settings>
+        </b:widget>
+        <b:widget id='Label1' locked='false' title='Labels' type='Label' visible='true'>
+          <b:widget-settings>
+            <b:widget-setting name='display'>LIST</b:widget-setting>
+            <b:widget-setting name='showFreqNumbers'>true</b:widget-setting>
+          </b:widget-settings>
+        </b:widget>
+        <b:widget id='ReportAbuse1' locked='false' title='Report Abuse' type='ReportAbuse' visible='true'/>
+      </b:section>
+    </aside>
+  </div>
+  <footer class='site-footer'>
+    <b:section class='footer' id='footer' name='Footer' showaddelement='true'>
+      <b:widget id='Attribution1' locked='false' title='Attribution' type='Attribution' visible='true'/>
+    </b:section>
+  </footer>
+</body>
+</html>

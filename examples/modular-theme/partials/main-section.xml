@@ -1,0 +1,5 @@
+<b:section id='main' showaddelement='true'>
+  <b:widget id='Blog1' locked='true' title='Posts' type='Blog'>
+    <b:includable id='main' var='this'><b:include name='super.main'/></b:includable>
+  </b:widget>
+</b:section>

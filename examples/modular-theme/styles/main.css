@@ -1,0 +1,4 @@
+<Variable name="accent.color" description="Accent color" type="color" default="#2563eb" value="#2563eb"/>
+body { margin: 0; font-family: system-ui, sans-serif; color: #1f2937; }
+.site-header, .site-main { max-width: 960px; margin: 0 auto; padding: 20px; }
+.post-title a { color: $(accent.color); text-decoration: none; }

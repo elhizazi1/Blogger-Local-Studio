@@ -1,0 +1,122 @@
+[
+  {
+    "slug": "coding-ui",
+    "repo": "codingtuto/Coding-UI",
+    "commit": "a0863f1e8d5c20c5a529a99644f27d60c5d042a2",
+    "path": "coding-ui.xml",
+    "license": "MIT",
+    "bytes": 464783,
+    "sha256": "c0c24360e4f81a817c0f927e82635d176878c976dea1ce8a8ec705c6634affce",
+    "license_sha256": "f9b83b784f6774e369ea5ec0615673a212707edde2401b6f91a045f5df9baecd"
+  },
+  {
+    "slug": "coding-ui-v1-2",
+    "repo": "codingtuto/Coding-UI",
+    "commit": "a0863f1e8d5c20c5a529a99644f27d60c5d042a2",
+    "path": "coding ui V1.2.xml",
+    "license": "MIT",
+    "bytes": 326878,
+    "sha256": "b71fbe9d8f73360be6c1c5617e4a0f7f6a63c21df45bc088a2c8277c63bb6696",
+    "license_sha256": "f9b83b784f6774e369ea5ec0615673a212707edde2401b6f91a045f5df9baecd"
+  },
+  {
+    "slug": "ember",
+    "repo": "puikinsh/Ember-Blogger-Template",
+    "commit": "9b2cc02289dcee2905bee790418ba4b33df08e50",
+    "path": "Ember-Blogger-Template.xml",
+    "license": "GPL-3.0",
+    "bytes": 226038,
+    "sha256": "936003876339b58eee631a2ee2751ab7f5e26a098a8c92dd031f83f90513901d",
+    "license_sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052"
+  },
+  {
+    "slug": "phoenix",
+    "repo": "mikites8-source/phoenix-blogger-theme",
+    "commit": "594453cbb2aadc0cce6fa7da6b6b88bd4f470113",
+    "path": "source/theme.xml",
+    "license": "MIT",
+    "bytes": 137301,
+    "sha256": "50b6ec6a096182a0e498dcafc6898fbf74627340b14e3ad5c2b018ea9041ee16",
+    "license_sha256": "89e64e09840d42502734ce78e109c68af5ef228afeccf54be714eb1ae06669b5"
+  },
+  {
+    "slug": "simplify",
+    "repo": "puikinsh/Simplify-Blogger-Template",
+    "commit": "ea2eacfbf6edb17cfaa98d1453c2914d0c16d8c2",
+    "path": "Simplify-Blogger-Template.xml",
+    "license": "GPL-3.0",
+    "bytes": 127326,
+    "sha256": "d334d9fec3dd7cfb4e6c3d37679681d84689ecb61b4b5f195088db9e941fd1e5",
+    "license_sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052"
+  },
+  {
+    "slug": "aurora",
+    "repo": "Modracx/Blogger-Themes",
+    "commit": "587bc416e130f99f8962f2a5c7d46449e28c4ecc",
+    "path": "theme-aurora.xml",
+    "license": "MIT",
+    "bytes": 77888,
+    "sha256": "b3878354e31ac9722934b2fb6bdfb17199253790cc742161f8a6e531b3ec36d8",
+    "license_sha256": "d43e9a6d658d5075f8c6b4b7dc635f39564a1a90d3f0dba245bd63257dfd773f"
+  },
+  {
+    "slug": "paper",
+    "repo": "Modracx/Blogger-Themes",
+    "commit": "587bc416e130f99f8962f2a5c7d46449e28c4ecc",
+    "path": "theme-paper.xml",
+    "license": "MIT",
+    "bytes": 72104,
+    "sha256": "f152b3248046452f5fa371c414be2a96c863e829ccb905f27c6553c18e48e41f",
+    "license_sha256": "d43e9a6d658d5075f8c6b4b7dc635f39564a1a90d3f0dba245bd63257dfd773f"
+  },
+  {
+    "slug": "brutalist",
+    "repo": "Modracx/Blogger-Themes",
+    "commit": "587bc416e130f99f8962f2a5c7d46449e28c4ecc",
+    "path": "theme-brutalist.xml",
+    "license": "MIT",
+    "bytes": 68547,
+    "sha256": "f5b7953fe9f100ff0abb982303bf831e4a206e2295eb3623a76bfefa9484ee9a",
+    "license_sha256": "d43e9a6d658d5075f8c6b4b7dc635f39564a1a90d3f0dba245bd63257dfd773f"
+  },
+  {
+    "slug": "glass",
+    "repo": "Modracx/Blogger-Themes",
+    "commit": "587bc416e130f99f8962f2a5c7d46449e28c4ecc",
+    "path": "theme-glass.xml",
+    "license": "MIT",
+    "bytes": 68493,
+    "sha256": "4b7fd7879fc6a711691ca369b75a03f74a12d36088772e02de072a0c84eb6ccf",
+    "license_sha256": "d43e9a6d658d5075f8c6b4b7dc635f39564a1a90d3f0dba245bd63257dfd773f"
+  },
+  {
+    "slug": "minimal",
+    "repo": "puikinsh/Minimal-Blogger-Template",
+    "commit": "bb692aa87204a576e83a831a882bd66b155c7879",
+    "path": "Minimal-Blogger-Template.xml",
+    "license": "GPL-3.0",
+    "bytes": 222724,
+    "sha256": "8b052d6a153bce89d44c9cf489597c2c47f75317a807f535213f6a10b812e5aa",
+    "license_sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052"
+  },
+  {
+    "slug": "cyber-grid",
+    "repo": "singhmaxank/Free-Blogger-Themes",
+    "commit": "cc14a9a5806f4621df594e4cec9b8ed4d3a9c22c",
+    "path": "theme-cyber-grid.xml",
+    "license": "MIT",
+    "bytes": 81102,
+    "sha256": "d8857835ec232ecfa17dcc286ca840982b0cd10f47a27c70b0407c35ef3982f7",
+    "license_sha256": "b6ad2ffbf74e0d0a3f968ab9b8761a51dd2e2b20d5b70b23a2060cd45bfc64bb"
+  },
+  {
+    "slug": "gamer-hud",
+    "repo": "singhmaxank/Free-Blogger-Themes",
+    "commit": "cc14a9a5806f4621df594e4cec9b8ed4d3a9c22c",
+    "path": "theme-gamer-hud.xml",
+    "license": "MIT",
+    "bytes": 77896,
+    "sha256": "20d9e72314d01fabe3f125e51a9a09e1bdec51796f45abe21fc7f25febe5bca2",
+    "license_sha256": "b6ad2ffbf74e0d0a3f968ab9b8761a51dd2e2b20d5b70b23a2060cd45bfc64bb"
+  }
+]

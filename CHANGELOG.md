@@ -1,0 +1,43 @@
+# Changelog
+
+## 1.0.0 — First public release
+
+- Clean, independent distribution with six original sample themes and ten bilingual demo articles.
+- Responsive turquoise Studio shell, accessible controls, Arabic and English interfaces.
+- Desktop-faithful visual layout with fit/zoom and expandable widget outline.
+- Direct XML editor with font scaling, word wrap, accurate line numbers and line navigation.
+- Template compatibility analysis, local feed and resource inspectors, audit estimates, backups and project workspaces.
+- Advanced blog and post settings round-trip through the dashboard; draft status and metadata are retained on editing.
+- Public listings exclude unpublished content; explicit local permalink previews remain available. Duplicate workspace IDs cannot overwrite saved projects.
+- Offline-first startup, isolated preview sandbox, protected administrative endpoints and bounded public imports.
+- Confirmed reset to white default, independent cleaning XML download and temporary blank preview with theme backup and unchanged content.
+- Local project deletion now requires confirmation; deleting the active saved project detaches it without removing the working files.
+- Local Plugin SDK v1: bounded ZIP/folder import, enable/disable/remove, digest-bound permissions and sandboxed browser UI, with example and documentation.
+
+- Added a persistent local Plugin Library for validated original ZIP archives, bulk folder/file import, independent installation/removal, and portable ZIP backup export.
+
+- Plugin imports and archive changes update both panels immediately with localized in-card progress and error feedback; direct disk changes are detected automatically.
+
+- Preconfigured public Google OAuth client for one-click Blogger account connection; custom credentials remain optional. Browser sign-in returns directly to the Blogger tools filter.
+
+- Global rootless-installable `bls` CLI with isolated external project folders, active XML auto-discovery, private account storage and real file synchronization.
+- Project-folder XML, plugin ZIP/folder and Studio content JSON imports, non-overwriting file exports with portable image manifests, local content backups/restore and confirmation before live Blogger modifications.
+
+- Searchable compact Blogger account cards with lazy, bounded statistics, a single selected blog panel, confirmed selected-only imports and paginated content tabs.
+
+- Enhanced hosted Blogger editor with HTML formatting, label suggestions, publication dates, reader comments, locations, post scheduling and page drafts. Metadata-preserving patch updates, bounded requests and explicit API limitations for SEO fields.
+- Contextual skeleton loading, retry without losing loaded items, unsaved edit safeguards and accessible floating notifications with progress, success and error states.
+
+- Refined mobile Blogger content cards with clear spacing, compact SVG actions and readable numeric dates; aligned icon toolbar, in-tag cursor placement, compact creation controls and separate labeled date/time inputs to avoid malformed RTL datetime placeholders.
+
+- Separate local plugins from built-in tools, functional shortcuts for all five built-ins, semantic allowlisted icons in manifests and archives, direct installation of the improved Theme Stats 1.1.0 example, clearer permissions and launch/close feedback.
+
+- Release-quality corrections: reversible Arabic/English language switching with authored-content isolation; welcome preference persistence; keyboard-only mobile focus.
+- Preserve unsaved XML, local settings and article drafts through navigation, pagination and safe refresh; guarded editor writes and clear public-import warnings.
+- Complete authenticated Blogger pagination within explicit bounds; failed imports leave local content intact. Private home OAuth storage, session-race protection, loopback account access, and plugin frame navigation defenses.
+- Preserve workspace changes and immutable cached image versions; reject escaping modular includes; atomic exports; support generic Blogger resizeImage infix expressions and known full jQuery CDN core URLs.
+
+- Distinguish local XML from remote blog content, add a guided original theme backup shortcut to the selected blog’s Theme page (Blogger browser session), and reuse the confirmed local compatibility/import workflow. Re-importing Blogger content preserves the locally installed XML.
+- Add literal tag/text search to the live XML editor, exact match selection, previous/next navigation, and a result count without changing the XML or go-to-line controls. Remove the obsolete direct backup URL that returns HTTP 404.
+
+Known limitations: the local engine cannot reproduce all proprietary Blogger-hosted features. Google OAuth integration requires an online connection and access permitted by the app’s Google OAuth audience settings.

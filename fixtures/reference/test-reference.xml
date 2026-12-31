@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<!-- Immutable minimal reference theme used by the test-suite. Do not edit or import over it. -->
+<html xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr' expr:dir='data:blog.languageDirection' expr:lang='data:blog.locale'>
+<head>
+  <meta charset='utf-8'/>
+  <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <title><data:blog.pageTitle/></title>
+  <b:skin><![CDATA[
+  body { font-family: sans-serif; margin: 0 auto; max-width: 720px; padding: 16px; }
+  ]]></b:skin>
+</head>
+<body>
+  <header>
+    <h1><a expr:href='data:blog.homepageUrl'><data:blog.title/></a></h1>
+    <p><data:blog.description/></p>
+  </header>
+  <main>
+    <b:if cond='data:view.isHomepage'>
+      <h2>Latest posts</h2>
+    <b:elseif cond='data:view.isPost'/>
+      <h2>Post page</h2>
+    <b:elseif cond='data:view.isLabelSearch'/>
+      <h2>Label page</h2>
+    <b:elseif cond='data:view.isArchive'/>
+      <h2>Archive page</h2>
+    <b:elseif cond='data:view.isError'/>
+      <h2>404 — Page not found</h2>
+    <b:else/>
+      <h2>Page</h2>
+    </b:if>
+    <b:loop values='data:posts' var='post'>
+      <article>
+        <h3><a expr:href='data:post.url'><data:post.title/></a></h3>
+        <b:if cond='data:view.isPost'>
+          <div class='post-body'><data:post.body/></div>
+        <b:else/>
+          <p><data:post.snippet/></p>
+        </b:if>
+      </article>
+    </b:loop>
+  </main>
+</body>
+</html>

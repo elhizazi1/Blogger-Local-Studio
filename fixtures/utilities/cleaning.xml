@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE html>
+<!-- Blogger Local Studio: original, minimal intermediate cleaning template.
+     Intentionally contains no widgets, scripts, external assets or old theme styles.
+     This does not erase blog content. Back up the hosted theme before trying it. -->
+<html xmlns='http://www.w3.org/1999/xhtml'
+      xmlns:b='http://www.google.com/2005/gml/b'
+      xmlns:data='http://www.google.com/2005/gml/data'
+      xmlns:expr='http://www.google.com/2005/gml/expr'
+      b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3'
+      b:responsive='true' expr:dir='data:blog.languageDirection' expr:lang='data:blog.locale'>
+<head>
+  <meta charset='utf-8'/>
+  <meta content='width=device-width, initial-scale=1' name='viewport'/>
+  <title><data:blog.pageTitle/></title>
+  <b:skin><![CDATA[
+html,body{margin:0;background:#fff}
+  ]]></b:skin>
+</head>
+<body>
+  <b:section id='main' name='Main' showaddelement='yes'/>
+</body>
+</html>

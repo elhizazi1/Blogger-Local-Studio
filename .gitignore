@@ -1,0 +1,31 @@
+# Generated working copies; never commit drafts, private content or imported assets.
+/fixtures/data/
+/fixtures/templates/
+/exports/
+/imports/
+# External third-party reference themes (never distributed)
+/fixtures/reference/indie.xml
+/fixtures/reference/optional-*.xml
+/fixtures/templates/plus-ui.xml
+/fixtures/templates/optional-*.xml
+
+# Local runtime state & OAuth secrets
+.bls-cache/
+.bls-history/
+.bls-workspaces/
+.bls-auth/
+.bls-studio/
+.env
+.env.*
+node_modules/
+
+# Locally installed plugins and approvals (never publish them)
+/plugins/
+
+# Local plugin ZIP archive (user data)
+/plugin-library/
+
+# External-project Studio state (created by bls)
+.bls/
+*.tgz
+

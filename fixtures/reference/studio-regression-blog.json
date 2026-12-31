@@ -1,0 +1,56 @@
+{
+  "blog": {
+    "title": "My Local Blog",
+    "description": "Preview Blogger templates locally",
+    "url": "http://localhost:4173",
+    "language": "en"
+  },
+  "view": {
+    "isHomepage": true
+  },
+  "posts": [
+    {
+      "id": "1",
+      "title": "Hello Blogger",
+      "summary": "A first local test post.",
+      "body": "<p>This is the <strong>full body</strong> of the first local test post.</p><h2>A heading</h2><p>Paragraphs, <a href=\"/posts/live-preview\">links</a> and lists render exactly as Blogger would place them inside <code>data:post.body</code>.</p><ul><li>First item</li><li>Second item</li></ul><blockquote>Quotes get the template's blockquote style.</blockquote>",
+      "url": "/posts/hello",
+      "labels": [
+        "Development"
+      ],
+      "published": "2026-11-01"
+    },
+    {
+      "id": "2",
+      "title": "Live Preview",
+      "summary": "Edit the XML and refresh automatically.",
+      "body": "<p>Edit <code>fixtures/templates/example.xml</code> and the preview reloads by itself.</p>",
+      "url": "/posts/live-preview",
+      "labels": [
+        "Preview"
+      ],
+      "published": "2026-10-10"
+    }
+  ],
+  "pages": [
+    {
+      "id": "p1",
+      "title": "About",
+      "url": "/p/about",
+      "body": "<p>A static page, as created from <em>Pages</em> in the Blogger dashboard.</p>"
+    }
+  ],
+  "comments": [
+    {
+      "id": "c1",
+      "postId": "1",
+      "author": "Visitor",
+      "body": "<p>Nice first post!</p>"
+    }
+  ],
+  "widgets": {
+    "Blog1": {
+      "title": "Latest posts"
+    }
+  }
+}
