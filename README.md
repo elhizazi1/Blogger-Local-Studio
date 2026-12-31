@@ -112,3 +112,7 @@ Install the local release tarball using `npm install -g ./blogger-local-studio-1
 For an existing installation, see the [safe upgrade guide](docs/UPGRADING.md) before replacing files or reinstalling the CLI.
 
 Before distribution, see the [release checklist](docs/RELEASE-CHECKLIST.md).
+
+### Visual widget placement
+
+Use a widget’s move handle (or **Move widget** in its editor) to choose the target section and exact insertion position. Enable **Override Blogger restrictions locally** to move locked widgets or use closed/full sections. Changes to placement are staged until Save Layout; new widgets are explicitly saved locally on addition. The original Blogger constraint attributes remain intact, and Blogger may reject incompatible XML when uploaded. Studio does not publish these local edits automatically.

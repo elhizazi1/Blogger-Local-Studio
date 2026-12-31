@@ -1433,7 +1433,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
         const language = url.searchParams.get('lang') || 'en';
         const pack = await languagePacks.locale(language).catch(() => null);
         const strings = pack?.strings || {};
-        const labels = Object.fromEntries(Object.entries({add:'canvasAdd',edit:'canvasEdit',hide:'canvasHide',show:'canvasShow',locked:'canvasLocked',closed:'canvasClosed',empty:'canvasEmpty',noSections:'canvasNoSections',skin:'skinDetected',fallback:'skinMissing'}).flatMap(([key, id]) => typeof strings['layout.' + id] === 'string' ? [[key, strings['layout.' + id]]] : []));
+        const labels = Object.fromEntries(Object.entries({add:'canvasAdd',edit:'canvasEdit',move:'canvasMove',hide:'canvasHide',show:'canvasShow',locked:'canvasLocked',closed:'canvasClosed',empty:'canvasEmpty',noSections:'canvasNoSections',skin:'skinDetected',fallback:'skinMissing'}).flatMap(([key, id]) => typeof strings['layout.' + id] === 'string' ? [[key, strings['layout.' + id]]] : []));
         const nonce = url.searchParams.get('n') || '';
         const origin = resolvePreviewOrigin(request.headers.host);
         const bridge = /^[a-f0-9]{32}$/.test(nonce) && origin ? { nonce, scriptNonce: randomUUID(), origin } : null;

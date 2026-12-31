@@ -586,7 +586,7 @@
     "layout.canvasAddConfirm": "Add and save",
     "layout.canvasSaveFirst": "Save or discard your layout edits before adding a widget.",
     "layout.canvasStale": "Reload the layout before continuing to edit.",
-    "layout.canvasActionHint": "Use the eye to show or hide a widget, and the pencil to edit it. Scroll or zoom the diagram; use the list to move widgets.",
+    "layout.canvasActionHint": "Use the eye to show or hide a widget, the pencil to edit, and the move handle to reposition it.",
     "layout.canvasAdded": "Widget added to the local theme.",
     "layout.canvasEmptyState": "No widgets in this section.",
     "layout.canvasPan": "Pan layout horizontally",
@@ -1282,6 +1282,12 @@
     "customize.groupColors": "Colors",
     "customize.groupFonts": "Fonts",
     "customize.groupSizes": "Sizes",
-    "customize.groupBackgrounds": "Backgrounds"
+    "customize.groupBackgrounds": "Backgrounds",
+    "layout.canvasMove": "Move widget",
+    "layout.movePosition": "Position in section",
+    "layout.moveBefore": "Before widget",
+    "layout.moveLast": "End of section",
+    "layout.moveRestricted": "Blogger may reject a layout that exceeds its limits when the theme is uploaded.",
+    "layout.moveInvalid": "The widget cannot be moved to this position."
   }
 }

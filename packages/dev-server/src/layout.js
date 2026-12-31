@@ -530,7 +530,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     const msg=event.data;
     if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-state'||msg.nonce!==nonce||msg.revision!==revision||!Array.isArray(msg.sections))return;
     const seen=new Set(),seenSections=new Set();
-    for(const sec of msg.sections){if(!sec||!sections.has(sec.id)||seenSections.has(sec.id)||!Array.isArray(sec.widgets))return;seenSections.add(sec.id);for(const w of sec.widgets){if(!w||!widgets.has(w.id)||seen.has(w.id)||typeof w.title!=='string'||typeof w.visible!=='boolean')return;seen.add(w.id);}}
+    for(const sec of msg.sections){if(!sec||!sections.has(sec.id)||seenSections.has(sec.id)||!Array.isArray(sec.widgets))return;seenSections.add(sec.id);for(const w of sec.widgets){if(!w||!widgets.has(w.id)||seen.has(w.id)||typeof w.title!=='string'||typeof w.visible!=='boolean'||w.movable!==undefined&&typeof w.movable!=='boolean')return;seen.add(w.id);}}
     if(seen.size!==widgets.size||seenSections.size!==sections.size)return;
     let geometryChanged=false;
     for(const sec of msg.sections){
@@ -541,6 +541,9 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
         if(card.classList.contains('is-hidden')===w.visible){card.classList.toggle('is-hidden',!w.visible);}
         if(eye){const pressed=String(!w.visible),label=w.visible?labels.hide:labels.show;if(eye.getAttribute('aria-pressed')!==pressed)eye.setAttribute('aria-pressed',pressed);if(eye.getAttribute('aria-label')!==label){eye.setAttribute('aria-label',label);eye.title=label;}if(eye.disabled!==!!msg.disabled)eye.disabled=!!msg.disabled;}
         const pencil=card.querySelector('[data-bls-action="edit"]');if(pencil&&pencil.disabled!==!!msg.disabled)pencil.disabled=!!msg.disabled;
+        const move=card.querySelector('[data-bls-action="move"]'),lock=card.querySelector('.bls-lock'),movable=w.movable??!card.classList.contains('is-locked');
+        if(move){if(move.hidden===movable){move.hidden=!movable;geometryChanged=true;}if(move.disabled!==!!msg.disabled)move.disabled=!!msg.disabled;}
+        if(lock&&lock.hidden!==movable){lock.hidden=movable;geometryChanged=true;}
         const next=previous?previous.nextElementSibling:list.firstElementChild;
         if(next!==card){list.insertBefore(card,next);geometryChanged=true;}
         previous=card;
@@ -575,10 +578,10 @@ export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', l
   const expressionScope={skin:{vars:variables},vars:variables,blog:{languageDirection:direction}};
   const attribute=(node,key)=>{const a=node.attributes||{};if(a['expr:'+key])try{const value=evaluate(a['expr:'+key],expressionScope);if(typeof value==='string')return value;}catch(_){}return a[key]||'';};
   const wrapperName=node=>node.name==='b:tag'?String(attribute(node,'name')).toLowerCase():node.name;
-  const words={add:'Add a widget',edit:'Edit widget',hide:'Hide widget',show:'Show widget',locked:'Locked',closed:'Adding unavailable',empty:'Empty section',noSections:'No b:section elements found in this template.',skin:'b:template-skin active',fallback:'No b:template-skin (default layout)',...labels};
+  const words={add:'Add a widget',edit:'Edit widget',move:'Move widget',hide:'Hide widget',show:'Show widget',locked:'Locked',closed:'Adding unavailable',empty:'Empty section',noSections:'No b:section elements found in this template.',skin:'b:template-skin active',fallback:'No b:template-skin (default layout)',...labels};
   const editable=collect(tree).problems.length===0;
   const validBridge=bridge && /^[\da-f-]{16,64}$/i.test(bridge.nonce) && /^[\da-f-]{16,64}$/i.test(bridge.scriptNonce) && typeof bridge.origin==='string';
-  const icons={edit:'<path d="m16 4 4 4M4 20l4-1 13-13-4-4L4 15z"/>',visibility:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="bls-eye-slash" d="m4 4 16 16"/>',add:'<path d="M12 5v14M5 12h14"/>'};
+  const icons={move:'<path d="M8 6h.01M16 6h.01M8 12h.01M16 12h.01M8 18h.01M16 18h.01" stroke-width="3"/>',edit:'<path d="m16 4 4 4M4 20l4-1 13-13-4-4L4 15z"/>',visibility:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="bls-eye-slash" d="m4 4 16 16"/>',add:'<path d="M12 5v14M5 12h14"/>'};
   const action=(name,id,label,extra='')=>validBridge&&editable?'<button type="button" class="bls-action bls-'+name+'" data-bls-action="'+name+'" data-bls-id="'+escapeCanvas(id)+'" aria-label="'+escapeCanvas(label)+'" title="'+escapeCanvas(label)+'" '+extra+'><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'+(name==='add'?'<span>'+escapeCanvas(label)+'</span>':'')+'</button>':'';
   const sectionMemo=new WeakMap();
   const hasSection = node => {
@@ -590,7 +593,7 @@ export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', l
   const renderWidgetBox = w => {
     const id = w.attributes.id || '', type = w.attributes.type || 'Widget', locked = w.attributes.locked === 'true', hidden = w.attributes.visible === 'false';
     const cls = ['bls-widget','draggable-widget','widget',type,locked?'is-locked':'',hidden?'is-hidden':''].filter(Boolean).join(' ');
-    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'"><bdi dir="ltr">'+escapeCanvas(type)+'</bdi> · <bdi dir="ltr">'+escapeCanvas(id)+'</bdi></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
+    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+action('move',id,words.move,locked?'hidden':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'"><bdi dir="ltr">'+escapeCanvas(type)+'</bdi> · <bdi dir="ltr">'+escapeCanvas(id)+'</bdi></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
   };
   const renderSectionBox = s => {
     const id=s.attributes.id||'',extraCls=safeAttr(s.attributes.class||''),name=s.attributes.name||id||'Section';
@@ -696,6 +699,11 @@ html body#layout .bls-widget .bls-wm{unicode-bidi:isolate;display:block;min-widt
 html body#layout .bls-sec-inner[dir=rtl] .bls-wm{text-align:right}
 html body#layout .bls-lock{display:grid;place-items:center;flex:0 0 16px;height:16px;color:var(--bls-muted)}
 html body#layout .bls-lock svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html body#layout .bls-wt>.bls-move{flex:0 0 18px;width:18px;min-width:18px;height:22px;padding:1px;border-radius:4px;color:var(--bls-accent)}
+html body#layout .bls-wt>.bls-move svg{width:16px;height:16px}
+html[data-bls-large-cards] body#layout .bls-wt>.bls-move{flex-basis:23px;width:23px;min-width:23px;height:28px}
+html[data-bls-large-cards] body#layout .bls-wt>.bls-move svg{width:19px;height:19px}
+
 html body#layout .bls-widget-tools{flex:0 0 auto;align-items:center;gap:2px;margin:0!important}
 html body#layout .bls-widget-tools .bls-action{min-width:32px!important;height:32px!important;padding:4px!important}
 html body#layout .widget.bls-widget{min-height:58px!important;height:58px!important;padding:7px 8px!important;border:2px solid transparent!important;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--bls-line)!important;border-radius:8px!important}

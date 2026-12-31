@@ -1008,6 +1008,15 @@ html[dir="rtl"] .widget-link-summary{text-align:right}
 .widget-link-add{min-height:34px}
 .widget-catalog-card{padding:8px}.widget-catalog-icon{flex-basis:32px;height:32px}.widget-catalog-icon .ic{width:18px;height:18px}
 }
+#layout-unlock-wrap{margin:0 0 10px;padding:8px 10px;gap:8px;align-items:center}
+#layout-unlock-wrap .switch-text b{font-size:12px}
+#layout-unlock-wrap .switch-text small{font-size:11px;line-height:1.4}
+#layout-add-dialog[data-mode="move"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
+#layout-add-dialog[data-mode="move"] #layout-add-form{max-height:min(78dvh,620px)}
+.layout-move-help{margin:0;font-size:12px;line-height:1.5}
+.layout-move-fields{display:grid;gap:10px;min-width:0}
+.layout-move-fields .studio-select{margin:0}
+.layout-move-fields select{width:100%;min-width:0}
 .layout-canvas-scroll{position:relative;direction:ltr;overflow:auto;overscroll-behavior-x:contain;overscroll-behavior-y:auto;max-width:100%;height:clamp(320px,64dvh,760px);border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 #layout-canvas-viewport{position:relative;margin-inline:auto;direction:ltr;overflow:hidden}
 #layout-canvas{position:absolute;inset:0 auto auto 0;display:block;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;transform-origin:top left;margin:0}
@@ -1024,6 +1033,7 @@ html.layout-expanded [data-section="layout"].active{position:fixed;inset:0;z-ind
 html.layout-expanded [data-section="layout"]>.panel-head{flex:0 0 auto;margin:0;padding:0 0 7px;gap:6px}
 html.layout-expanded [data-section="layout"]>.lead,html.layout-expanded .layout-canvas-hint{display:none}
 html.layout-expanded .layout-mode-bar{display:none!important}
+html.layout-expanded #layout-unlock-wrap{display:none!important}
 html.layout-expanded .layout-canvas-wrap{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;padding:0}
 html.layout-expanded .layout-canvas-tools,html.layout-expanded .layout-pan{display:none!important}
 html.layout-expanded .layout-canvas-scroll{flex:1 1 0;height:auto;min-height:0;max-height:none;overscroll-behavior:contain}
@@ -1630,7 +1640,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <div id="layout-board" class="board" aria-live="polite" hidden></div>
 <div id="layout-canvas-wrap" class="layout-canvas-wrap" hidden>
   <div class="layout-canvas-tools"><button type="button" class="btn" id="layout-zoom-fit" aria-pressed="false">ملاءمة العرض</button><div class="layout-zoom-group"><button class="btn" id="layout-zoom-out" type="button" aria-label="تصغير المخطط" title="تصغير المخطط">−</button><output id="layout-zoom-value" aria-live="polite" dir="ltr">100%</output><button class="btn" id="layout-zoom-in" type="button" aria-label="تكبير المخطط" title="تكبير المخطط">+</button></div></div>
-  <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها. مرّر المخطط أو غيّر التكبير، وانقل الأدوات من القائمة.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
+  <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها، ومقبض التحريك لنقلها.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
 </div>
 <dialog id="layout-add-dialog" aria-labelledby="layout-add-heading" aria-describedby="layout-widget-subtitle">
   <form id="layout-add-form"><div class="layout-add-head"><div><h3 id="layout-add-heading">إضافة أداة</h3><p id="layout-widget-subtitle" data-no-i18n></p></div><button type="button" class="mini" id="layout-add-close" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button></div>
@@ -2385,10 +2395,10 @@ window.addEventListener('message',event=>{
   canvasScroll.scrollLeft+=viewportRect.left-scrollRect.left+msg.x*layoutCanvasActualZoom-anchor;
   syncCanvasGesture(Math.max(0,msg.scrollY+msg.y*(1-old/layoutCanvasActualZoom)));
 });
-const mayAddCanvasWidget=section=>section.showAddElement&&(!section.maxWidgets||section.widgets.length<section.maxWidgets);
+const mayAddCanvasWidget=section=>unlock.checked||section.showAddElement&&(!section.maxWidgets||section.widgets.length<section.maxWidgets);
 function syncCanvasState(){
   if(!layoutCanvasReady||!layout||layoutViewMode!=='canvas')return;
-  const state={channel:'bls-layout-state',nonce:layoutCanvasNonce,revision:layout.revision,disabled:layoutBusy||layoutStale||!layout.editable,sections:layout.sections.map(s=>({id:s.id,allowAdd:mayAddCanvasWidget(s),widgets:s.widgets.map(w=>({id:w.id,title:w.title,visible:w.visible}))}))};
+  const state={channel:'bls-layout-state',nonce:layoutCanvasNonce,revision:layout.revision,disabled:layoutBusy||layoutStale||!layout.editable,sections:layout.sections.map(s=>({id:s.id,allowAdd:mayAddCanvasWidget(s),widgets:s.widgets.map(w=>({id:w.id,title:w.title,visible:w.visible,movable:canMoveWidget(w)}))}))};
   const signature=JSON.stringify(state);if(signature===lastCanvasState)return;
   lastCanvasState=signature;layoutCanvas.contentWindow?.postMessage(state,'*');
 }
@@ -2438,7 +2448,13 @@ function drawWidgetConfiguration(){
   title.addEventListener('input',()=>{w.title=title.value;});visible.addEventListener('change',()=>{w.visible=visible.checked;});
   const help=h('p',{class:'note widget-config-note',text:adding?'ستُضاف الأداة إلى القالب المحلي فور التأكيد، مع حفظ نسخة احتياطية.':'تُطبّق التعديلات في التخطيط فقط. اضغط «حفظ التخطيط» لحفظها في القالب.'});
   const config=module.buildWidgetFields(w,{h,icon,t:widgetT,onChange:()=>{},adding});
-  modalBody.replaceChildren(h('label',{class:'widget-setting-toggle',for:visible.id},h('span',{text:'إظهار الأداة'}),visible),h('div',{class:'widget-config-field'},h('label',{for:title.id,text:'عنوان الأداة'}),title),config,help);
+  const changePosition=adding?null:makeModalButton('نقل الأداة',{id:'layout-edit-move',onclick:()=>{
+    if(!modalOpenValid())return modalError('أعد تحميل التخطيط قبل متابعة التحرير.');
+    const found=findWidget(session.id);if(!found)return;
+    if(JSON.stringify(w)!==JSON.stringify(widgetEditorModule.cloneWidget(found.widget))&&!confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'))return;
+    widgetModal={mode:'move',revision:layout.revision,id:session.id,sectionId:found.section.id,position:found.index};drawCanvasMove();addDialog.dataset.mode='move';
+  }},'grip');
+  modalBody.replaceChildren(h('label',{class:'widget-setting-toggle',for:visible.id},h('span',{text:'إظهار الأداة'}),visible),h('div',{class:'widget-config-field'},h('label',{for:title.id,text:'عنوان الأداة'}),title),...(changePosition?[changePosition]:[]),config,help);
   const submit=makeModalButton(adding?'إضافة وحفظ':'تطبيق التعديلات',{id:'layout-add-submit',type:'submit',class:'btn primary'},adding?'plus':'check');
   modalFooter.replaceChildren(...(adding?[makeModalButton('العودة للقائمة',{id:'layout-widget-back',onclick:drawWidgetCatalog})]:[]),makeModalButton('إلغاء',{id:'layout-add-cancel',onclick:closeWidgetDialog}),submit);
   modalBody.scrollTop=0;title.focus({preventScroll:true});
@@ -2451,6 +2467,44 @@ async function openCanvasAdd(section){
   if(addDialog.open||layoutBusy||layoutStale||layoutDirty||!layout?.editable||layout.revision!==revision||!layout.sections.some(s=>s.id===id&&mayAddCanvasWidget(s)))return;
   widgetModal={mode:'catalog',revision,sectionId:id};drawWidgetCatalog();addDialog.showModal();modalBody.querySelector('button')?.focus({preventScroll:true});
 }
+function openCanvasMove(id){
+  if(layoutBusy||layoutStale||!layout?.editable||addDialog.open)return;
+  const found=findWidget(id);if(!found||!canMoveWidget(found.widget))return;
+  widgetModal={mode:'move',revision:layout.revision,id,sectionId:found.section.id,position:found.index};
+  addDialog.dataset.mode='move';drawCanvasMove();addDialog.showModal();
+}
+function drawCanvasMove(){
+  const session=widgetModal,found=session&&findWidget(session.id);if(!found)return;
+  setWidgetModalHead('نقل الأداة',[{text:found.widget.title||found.widget.id,dir:'auto',raw:true}]);
+  const local=h('input',{id:'layout-move-unlock',type:'checkbox'});local.checked=unlock.checked;
+  const localToggle=h('label',{class:'widget-setting-toggle',for:local.id},h('span',{text:'تجاوز قيود Blogger محلياً'}),local);
+  const target=h('select',{id:'layout-move-section',dir:'auto'}),position=h('select',{id:'layout-move-position',dir:'auto'});
+  const note=h('p',{class:'layout-move-help note',text:'تُطبّق التعديلات في التخطيط فقط. اضغط «حفظ التخطيط» لحفظها في القالب.'});
+  const warning=h('p',{class:'layout-move-help note','data-tone':'warn',text:'قد يرفض Blogger ترتيباً يتجاوز قيوده عند رفع القالب.'});warning.hidden=!unlock.checked;
+  const apply=makeModalButton('تطبيق التعديلات',{id:'layout-move-apply',type:'submit',class:'btn primary'},'check');
+  function updatePositions(targetSection,desired){
+    const others=targetSection.widgets.filter(w=>w.id!==session.id);
+    position.replaceChildren(...Array.from({length:others.length+1},(_,index)=>{
+      const text=index<others.length?String(index+1)+' · '+widgetT('قبل الأداة')+' '+(others[index].title||others[index].id):String(index+1)+' · '+widgetT('نهاية القسم');
+      return h('option',{value:String(index),text,dir:'auto','data-no-i18n':true});
+    }));
+    session.position=Math.max(0,Math.min(others.length,Number.isInteger(desired)?desired:others.length));position.value=String(session.position);
+    target.disabled=position.disabled=apply.disabled=!canMoveWidget(found.widget);
+  }
+  function rebuildTargets(){
+    const available=layout.sections.filter(s=>canAccept(s,found.section));
+    target.replaceChildren(...available.map(s=>h('option',{value:s.id,text:s.name||s.id,dir:'auto','data-no-i18n':true})));
+    if(!available.some(s=>s.id===session.sectionId)){session.sectionId=found.section.id;session.position=found.index;}
+    target.value=session.sectionId;updatePositions(available.find(s=>s.id===session.sectionId),session.position);
+    warning.hidden=!unlock.checked;
+  }
+  local.addEventListener('change',()=>{unlock.checked=local.checked;unlock.dispatchEvent(new Event('change',{bubbles:true}));rebuildTargets();});
+  target.addEventListener('change',()=>{session.sectionId=target.value;const targetSection=layout.sections.find(s=>s.id===session.sectionId);if(targetSection)updatePositions(targetSection,undefined);});
+  position.addEventListener('change',()=>{session.position=Number(position.value);});
+  modalBody.replaceChildren(localToggle,warning,h('div',{class:'layout-move-fields'},h('div',{class:'widget-config-field'},h('label',{for:target.id,text:'نقل إلى قسم آخر'}),target),h('div',{class:'widget-config-field'},h('label',{for:position.id,text:'الموضع داخل القسم'}),position)),note);
+  modalFooter.replaceChildren(makeModalButton('إلغاء',{id:'layout-add-cancel',onclick:closeWidgetDialog}),apply);
+  rebuildTargets();modalBody.scrollTop=0;
+}
 async function openWidgetEditor(id){
   if(layoutBusy||layoutStale||!layout?.editable||addDialog.open)return;
   const revision=layout.revision;
@@ -2462,7 +2516,14 @@ async function openWidgetEditor(id){
 }
 addForm.addEventListener('submit',async event=>{
   event.preventDefault();
-  const session=widgetModal;if(!session?.widget||!modalOpenValid()){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  const session=widgetModal;if(!session||!modalOpenValid()||(session.mode!=='move'&&!session.widget)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  if(session.mode==='move'){
+    const from=findWidget(session.id),to=layout.sections.find(s=>s.id===session.sectionId);
+    if(!from||!to||!canMoveWidget(from.widget)||!canAccept(to,from.section)||!Number.isInteger(session.position)||session.position<0||session.position>to.widgets.filter(w=>w.id!==session.id).length){modalError('لا يمكن نقل الأداة إلى هذا الموضع.','error');return;}
+    const index=session.position+(from.section===to&&session.position>=from.index?1:0);
+    if(!moveWidget(session.id,to.id,index)){modalError('لا يمكن نقل الأداة إلى هذا الموضع.','error');return;}
+    addDialog.close();return;
+  }
   const w=session.widget,module=widgetEditorModule;
   const original=session.mode==='edit'?findWidget(session.id)?.widget:null;
   if(!module.validateWidgetDraft(w,original)){modalError('تحتوي الإعدادات على قيمة غير صالحة أو طويلة جداً.','error');return;}clearModalStatus();
@@ -2477,7 +2538,7 @@ addForm.addEventListener('submit',async event=>{
   if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){modalError('احفظ تعديلات التخطيط أو تراجع عنها قبل إضافة أداة جديدة.');return;}
   if(!section||!mayAddCanvasWidget(section)||!module.widgetCatalog.some(([type])=>type===w.type))return;
   setLayoutBusy(true);const controls=[...addDialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);for(const [el] of controls)el.disabled=true;
-  try{await api('layout/widget/add','POST',{sectionId:session.sectionId,type:w.type,title:w.title,visible:w.visible,settings:Object.fromEntries(w.settings.map(s=>[s.name,s.value])),revision:session.revision,respectConstraints:true});addDialog.close();await loadLayout();feedback('تمت إضافة الأداة إلى القالب المحلي.','ok');show(current);}
+  try{await api('layout/widget/add','POST',{sectionId:session.sectionId,type:w.type,title:w.title,visible:w.visible,settings:Object.fromEntries(w.settings.map(s=>[s.name,s.value])),revision:session.revision,respectConstraints:!unlock.checked});addDialog.close();await loadLayout();feedback('تمت إضافة الأداة إلى القالب المحلي.','ok');show(current);}
   catch(e){if(e.status===409){layoutStale=true;addDialog.close();modalError('أعد تحميل التخطيط قبل متابعة التحرير.');}else modalError(e.message,'error');}
   finally{for(const [el,wasDisabled] of controls)el.disabled=wasDisabled;setLayoutBusy(false);}
 });
@@ -2487,9 +2548,10 @@ window.addEventListener('message',event=>{
   if(msg.action==='ready'){layoutCanvasReady=true;syncCanvasState();syncCanvasGesture();return;}
   if(!layoutCanvasReady||layoutBusy||layoutStale||!layout?.editable)return;
   if(msg.action==='add'){const section=layout.sections.find(s=>s.id===msg.id);if(section)openCanvasAdd(section);return;}
-  if(msg.action!=='edit'&&msg.action!=='visibility')return;
+  if(msg.action!=='edit'&&msg.action!=='visibility'&&msg.action!=='move')return;
   const found=findWidget(msg.id);if(!found)return;
   if(msg.action==='visibility'){found.widget.visible=!found.widget.visible;syncLayoutDirty();renderLayout();return;}
+  if(msg.action==='move'){openCanvasMove(found.widget.id);return;}
   openWidgetEditor(found.widget.id);
 });
 window.StudioI18n?.onChange(()=>refreshLayoutCanvas());
@@ -2504,7 +2566,7 @@ function setLayoutViewMode(mode){
   layoutModeCanvas?.setAttribute('aria-pressed',String(isCanvas));
   if(board)board.hidden=isCanvas;
   layoutFold.hidden=isCanvas||!layout?.editable||!layout?.sections?.length;
-  if(layoutUnlockWrap)layoutUnlockWrap.hidden=isCanvas;
+  if(layoutUnlockWrap)layoutUnlockWrap.hidden=false;
   if(layoutCanvasWrap)layoutCanvasWrap.hidden=!isCanvas;
   if(isCanvas){board.replaceChildren();refreshLayoutCanvas();requestAnimationFrame(fitLayoutCanvas);}else{layoutCanvasReady=false;layoutCanvasNonce='';renderLayout();}
 }
@@ -2529,7 +2591,7 @@ async function loadLayout(mode){
   }catch(e){if(serial!==layoutRequest)return;if(mode==='sync'&&layout){layoutStale=true;feedback('تعذر تحميل التخطيط: '+e.message,'error');}else{if(!layout){if(layoutSkinPill)layoutSkinPill.hidden=true;board.replaceChildren(h('p',{class:'note','data-tone':'error',text:'تعذر تحميل التخطيط: '+e.message}));}else feedback('تعذر تحميل التخطيط: '+e.message,'error');}}
   syncLayoutDirty();
 }
-unlock.addEventListener('change',renderLayout);
+unlock.addEventListener('change',()=>{renderLayout();syncCanvasState();});
 byId('layout-discard').addEventListener('click',async()=>{if(layoutBusy||layoutDirty&&!confirm('تجاهل تعديلات التخطيط غير المحفوظة؟'))return;setLayoutBusy(true);try{await loadLayout();}finally{setLayoutBusy(false);}});
 byId('layout-save').addEventListener('click',async()=>{
   if(layoutBusy||!layoutDirty)return;setLayoutBusy(true);

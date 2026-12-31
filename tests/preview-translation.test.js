@@ -20,3 +20,14 @@ test('a blocked native translation frame is diagnosed without changing the secur
  assert.match(source,/translated-ltr/);
  assert.match(source,/Google needs a frame blocked by preview isolation/);
 });
+
+test('an unrestricted language configuration displays an honest fallback and only recovers real Google choices',()=>{
+ const source=previewInteractions.toString();
+ assert.match(source,/included.length\?included:/);
+ assert.match(source,/Example translation languages \(not selectable yet\)/);
+ assert.match(source,/select.goog-te-combo/);
+ assert.match(source,/actualOptions\(\).some/);
+ assert.match(source,/combo.dispatchEvent\(new Event\('change'/);
+ assert.match(source,/visibleText\(\)!==beforeText/);
+ assert.match(source,/The preview text has not changed/);
+});

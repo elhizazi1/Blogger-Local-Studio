@@ -68,3 +68,14 @@ test('the canvas avoids rebuilding the inactive widget list and deduplicates ide
   assert.match(html,/if\(signature===lastCanvasState\)return/);
   assert.match(html,/scheduleCanvasFit\(\)/);
 });
+
+test('local move dialog and visual additions honor explicit override without altering the template constraints',()=>{
+  assert.match(html,/if\(layoutUnlockWrap\)layoutUnlockWrap.hidden=false/);
+  assert.match(html,/html\.layout-expanded #layout-unlock-wrap\{display:none!important\}/);
+  assert.match(html,/respectConstraints:!unlock.checked/);
+  assert.match(html,/id:'layout-move-section'/);
+  assert.match(html,/id:'layout-move-position'/);
+  assert.match(html,/if\(msg.action==='move'\)\{openCanvasMove\(found.widget.id\);return;\}/);
+  assert.match(html,/!canMoveWidget\(from.widget\)\|\|!canAccept\(to,from.section\)/);
+  assert.match(html,/id:'layout-edit-move'/);
+});

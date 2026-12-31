@@ -141,3 +141,13 @@ test('side-by-side card gutters preserve authored column geometry and leave stac
   assert.match(html,/body#layout \.two \.widget\{float:left;width:50%\}/);
   assert.match(html,/\[data-bls-side-by-side\]>\.widget\.bls-widget\{border-inline-width:8px!important;border-radius:14px \/ 8px!important\}/);
 });
+
+test('visual move grips are exposed only through the validated canvas bridge, with locked tools hidden by default',()=>{
+  const xml='<html><body><b:section id="a"><b:widget id="HTML1" type="HTML" locked="false"/><b:widget id="HTML2" type="HTML" locked="true"/></b:section></body></html>';
+  const options={bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}};
+  const html=renderLayoutCanvas(xml,options);
+  assert.match(html,/data-bls-action="move" data-bls-id="HTML1"[^>]*>/);
+  assert.match(html,/data-bls-action="move" data-bls-id="HTML2"[^>]* hidden/);
+  assert.match(html,/w\.movable!==undefined&&typeof w\.movable!=='boolean'/);
+  assert.doesNotMatch(renderLayoutCanvas(xml),/data-bls-action="move"/);
+});

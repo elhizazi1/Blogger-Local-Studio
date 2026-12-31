@@ -586,7 +586,7 @@
     "layout.canvasAddConfirm": "إضافة وحفظ",
     "layout.canvasSaveFirst": "احفظ تعديلات التخطيط أو تراجع عنها قبل إضافة أداة جديدة.",
     "layout.canvasStale": "أعد تحميل التخطيط قبل متابعة التحرير.",
-    "layout.canvasActionHint": "استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها. مرّر المخطط أو غيّر التكبير، وانقل الأدوات من القائمة.",
+    "layout.canvasActionHint": "استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها، ومقبض التحريك لنقلها.",
     "layout.canvasAdded": "تمت إضافة الأداة إلى القالب المحلي.",
     "layout.canvasEmptyState": "لا توجد أدوات في هذا القسم.",
     "layout.canvasPan": "تمرير المخطط أفقياً",
@@ -1282,6 +1282,12 @@
     "customize.groupColors": "الألوان",
     "customize.groupFonts": "الخطوط",
     "customize.groupSizes": "المقاسات",
-    "customize.groupBackgrounds": "الخلفيات"
+    "customize.groupBackgrounds": "الخلفيات",
+    "layout.canvasMove": "نقل الأداة",
+    "layout.movePosition": "الموضع داخل القسم",
+    "layout.moveBefore": "قبل الأداة",
+    "layout.moveLast": "نهاية القسم",
+    "layout.moveRestricted": "قد يرفض Blogger ترتيباً يتجاوز قيوده عند رفع القالب.",
+    "layout.moveInvalid": "لا يمكن نقل الأداة إلى هذا الموضع."
   }
 }
