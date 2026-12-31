@@ -467,6 +467,90 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     return move&&!move.hidden&&!move.disabled?move:null;
   };
   const usable=button=>Boolean(button?.isConnected&&!button.disabled&&!button.hidden);
+  // Drag only from the dedicated grip. Ordinary card swipes still scroll,
+  // and a short grip tap remains an accessible way to open the move dialog.
+  let gripDrag=null,dragFrame=0;
+  const acceptsDrop=new Map();
+  const clearDragMark=d=>{d.mark?.classList.remove('bls-drop-section','bls-drop-before','bls-drop-after');d.mark=null;d.destination=null;};
+  function resolveDrop(d,x,y){
+    clearDragMark(d);
+    const hit=document.elementFromPoint(x,y),section=hit?.closest('[data-bls-section]');
+    if(!section||(!acceptsDrop.get(section.dataset.blsSection)&&section!==d.source))return;
+    const list=section.querySelector('.bls-sec-widgets'),cards=[...list.querySelectorAll(':scope > [data-bls-widget]')];
+    let index=cards.length,mark=section,kind='bls-drop-section';
+    let card=hit.closest('[data-bls-widget]');
+    if(!card||!cards.includes(card)){
+      card=cards.find(el=>{const r=el.getBoundingClientRect();return y<r.top+r.height/2;});
+    }
+    if(card){
+      const r=card.getBoundingClientRect(),side=list.hasAttribute('data-bls-side-by-side');
+      const after=side&&y>=r.top&&y<=r.bottom?(getComputedStyle(list).direction==='rtl'?x<r.left+r.width/2:x>r.left+r.width/2):y>=r.top+r.height/2;
+      index=cards.indexOf(card)+(after?1:0);mark=card;kind=after?'bls-drop-after':'bls-drop-before';
+    }
+    d.mark=mark;mark.classList.add(kind);d.destination={sectionId:section.dataset.blsSection,index};
+  }
+  function updateDrag(d,x,y){
+    d.x=x;d.y=y;
+    d.ghost.style.left=Math.max(0,Math.min(innerWidth-d.ghost.offsetWidth,x-d.offsetX))+'px';
+    d.ghost.style.top=Math.max(0,Math.min(innerHeight-d.ghost.offsetHeight,y-d.offsetY))+'px';
+    resolveDrop(d,x,y);
+  }
+  function scrollDrag(){
+    dragFrame=0;const d=gripDrag;if(!d?.active)return;
+    const edge=Math.min(100,innerHeight*.15),y=d.y;
+    const amount=y<edge?-Math.min(20,(edge-y)*.25):y>innerHeight-edge?Math.min(20,(y-innerHeight+edge)*.25):0;
+    if(amount){const before=scrollY;window.scrollBy(0,amount);if(scrollY!==before)resolveDrop(d,d.x,d.y);}
+    dragFrame=requestAnimationFrame(scrollDrag);
+  }
+  function finishGrip(event,commit=false){
+    const d=gripDrag;if(!d)return;
+    gripDrag=null;
+    if(d.active){
+      if(commit&&usable(d.button)&&event)updateDrag(d,event.clientX,event.clientY);
+      const destination=d.destination;
+      clearDragMark(d);d.ghost.remove();d.card.classList.remove('bls-drag-source');document.documentElement.classList.remove('bls-grip-dragging');
+      if(dragFrame){cancelAnimationFrame(dragFrame);dragFrame=0;}
+      if(commit&&usable(d.button)&&destination)send('drop',d.button.dataset.blsId,destination);
+    }else if(commit&&usable(d.button)){
+      send('move',d.button.dataset.blsId);
+    }
+    lastDirectTap={button:d.button,at:performance.now()};
+    // Pointer capture identifies the specific grip; never suppress a later
+    // independent pencil/eye click merely because the grip was just used.
+    suppressClickUntil=0;
+    if(d.button.hasPointerCapture?.(d.pointerId))try{d.button.releasePointerCapture(d.pointerId);}catch(_){}
+  }
+  document.addEventListener('pointerdown',event=>{
+    if(gripDrag&&!event.isPrimary){finishGrip(null);return;}
+    const button=actionAt(event.target);
+    if(!event.isPrimary||event.button!==0||!usable(button)||button.dataset.blsAction!=='move')return;
+    const card=button.closest('[data-bls-widget]'),source=card?.closest('[data-bls-section]');if(!source)return;
+    const r=card.getBoundingClientRect();
+    gripDrag={button,card,source,pointerId:event.pointerId,startX:event.screenX,startY:event.screenY,offsetX:event.clientX-r.left,offsetY:event.clientY-r.top,active:false,mark:null,destination:null};
+    touch=null;suppressClickUntil=0;
+    try{button.focus({preventScroll:true});button.setPointerCapture(event.pointerId);}catch(_){}
+    if(event.cancelable)event.preventDefault();
+  },{capture:true,passive:false});
+  document.addEventListener('pointermove',event=>{
+    const d=gripDrag;if(!d||event.pointerId!==d.pointerId)return;
+    if(!usable(d.button)){finishGrip(null);return;}
+    if(!d.active){
+      if(Math.hypot(event.screenX-d.startX,event.screenY-d.startY)<5)return;
+      d.active=true;const r=d.card.getBoundingClientRect(),ghost=document.createElement('div');
+      ghost.className='bls-drag-ghost';ghost.setAttribute('aria-hidden','true');ghost.dir=d.card.closest('.bls-sec-inner')?.dir||'auto';
+      ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.textContent=d.card.querySelector('.bls-wt strong')?.textContent||d.button.dataset.blsId;
+      d.ghost=ghost;document.body.append(ghost);d.card.classList.add('bls-drag-source');document.documentElement.classList.add('bls-grip-dragging');
+      dragFrame=requestAnimationFrame(scrollDrag);
+    }
+    if(event.cancelable)event.preventDefault();
+    updateDrag(d,event.clientX,event.clientY);
+  },{capture:true,passive:false});
+  document.addEventListener('pointerup',event=>{if(gripDrag?.pointerId===event.pointerId){if(event.cancelable)event.preventDefault();finishGrip(event,true);}},{capture:true,passive:false});
+  for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,event=>{if(gripDrag?.pointerId===event.pointerId)finishGrip(null);},true);
+  addEventListener('blur',()=>finishGrip(null));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&gripDrag){finishGrip(null);event.preventDefault();}});
+  document.addEventListener('contextmenu',event=>{if(gripDrag||actionAt(event.target)?.dataset.blsAction==='move')event.preventDefault();});
+
   const gesture=(action,values)=>parent.postMessage({channel:'bls-layout-gesture',nonce,revision,action,...values},parentOrigin);
   const touchDistance=(a,b)=>Math.hypot(a.screenX-b.screenX,a.screenY-b.screenY);
   const setTouch=list=>{
@@ -483,6 +567,8 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     if(expanded&&Number.isFinite(msg.scrollY)&&msg.scrollY>=0)window.scrollTo(0,msg.scrollY);
   });
   addEventListener('touchstart',event=>{
+    if(gripDrag&&event.touches.length===1){touch=null;return;}
+    if(gripDrag)finishGrip(null);
     if(!expanded&&event.touches.length!==1){touch=null;return;}
     setTouch(event.touches);
     if(event.touches.length===1&&touch?.kind==='single'){
@@ -497,6 +583,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     if(expanded&&event.touches.length>=2){event.preventDefault();suppressClickUntil=performance.now()+600;}
   },{passive:false});
   addEventListener('touchmove',event=>{
+    if(gripDrag){if(event.cancelable)event.preventDefault();return;}
     if(!touch)return;
     const list=event.touches;
     if(!expanded){
@@ -536,6 +623,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     }
   },{passive:false});
   const endTouch=event=>{
+    if(gripDrag){if(event.cancelable)event.preventDefault();return;}
     const current=touch;
     // Android WebViews can drop synthesized clicks after scrolling a scaled
     // iframe. Activate a clean, stationary single-finger tap on touchend;
@@ -556,14 +644,14 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     if(!expanded||!event.ctrlKey)return;event.preventDefault();
     gesture('pinch',{factor:Math.exp(Math.max(-100,Math.min(100,-event.deltaY))*.008),x:event.clientX,y:event.clientY,scrollY:window.scrollY});
   },{passive:false});
-  const send=(action,id)=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id},parentOrigin);
+  const send=(action,id,extra={})=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id,...extra},parentOrigin);
   document.addEventListener('click',event=>{
     const button=actionAt(event.target);
     if(!usable(button))return;
     const now=performance.now();
     // Only suppress the synthesized duplicate of a direct finger tap, not
     // keyboard activation or the next independent clean touch gesture.
-    const duplicate=lastDirectTap?.button===button&&now-lastDirectTap.at<650&&event.sourceCapabilities?.firesTouchEvents!==false;
+    const duplicate=event.detail!==0&&lastDirectTap?.button===button&&now-lastDirectTap.at<650;
     if(duplicate||(event.detail!==0&&now<suppressClickUntil)){event.preventDefault();return;}
     send(button.dataset.blsAction,button.dataset.blsId);
   });
@@ -576,6 +664,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     let geometryChanged=false;
     for(const sec of msg.sections){
       const el=sections.get(sec.id),list=el.querySelector('.bls-sec-widgets');let previous=null;
+      acceptsDrop.set(sec.id,Boolean(sec.allowAdd));
       for(const w of sec.widgets){const card=widgets.get(w.id),eye=card.querySelector('[data-bls-action="visibility"]');
         const title=card.querySelector('.bls-wt strong'),nextTitle=w.title||card.dataset.type;
         if(title.textContent!==nextTitle){title.textContent=nextTitle;title.title=nextTitle;geometryChanged=true;}
@@ -592,6 +681,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       const add=el.querySelector('[data-bls-action="add"]'),disabled=!!msg.disabled||!sec.allowAdd;if(add&&add.disabled!==disabled)add.disabled=disabled;
       const empty=el.querySelector('.bls-empty'),hidden=!!sec.widgets.length||!!sec.allowAdd;if(empty&&empty.hidden!==hidden){empty.hidden=hidden;geometryChanged=true;}
     }
+    if(gripDrag&&!usable(gripDrag.button))finishGrip(null);
     if(geometryChanged)queueCardGutters();
   });
   send('ready','');
@@ -752,6 +842,8 @@ html body#layout .bls-lock svg{width:13px;height:13px;fill:none;stroke:currentCo
 
 html body#layout .bls-widget-tools{flex:0 0 auto;align-items:center;gap:2px;margin:0!important}
 html body#layout .bls-widget-tools .bls-action{flex:0 0 32px;width:32px!important;min-width:32px!important;height:32px!important;padding:4px!important}
+
+
 html body#layout .widget.bls-widget{min-height:58px!important;height:58px!important;padding:7px 8px!important;border:2px solid transparent!important;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--bls-line)!important;border-radius:8px!important}
 html body#layout .bls-widget.is-hidden{outline:1px dashed var(--bls-line);outline-offset:-4px}
 html body#layout .bls-sec-widgets[data-bls-side-by-side]>.widget.bls-widget{border-inline-width:8px!important;border-radius:14px / 8px!important}
@@ -773,9 +865,19 @@ html[data-bls-large-cards] body#layout .bls-lock svg{width:15px;height:15px}
 html[data-bls-large-cards] body#layout .bls-empty{font-size:16px!important}
 @media(hover:none){html body#layout .bls-action:hover:not(:disabled){background:transparent;border-color:transparent}}
 `.trim();
+  const dragCss=`
+html body#layout .bls-widget-tools .bls-move{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+html body#layout .bls-widget-tools .bls-move:active{cursor:grabbing}
+html.bls-grip-dragging,html.bls-grip-dragging *{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;cursor:grabbing!important}
+html body#layout .bls-drag-source{opacity:.45!important}
+html body#layout .bls-drop-section{outline:2px dashed var(--bls-accent)!important;outline-offset:-3px}
+html body#layout .bls-drop-before{box-shadow:0 -3px 0 var(--bls-accent),inset 0 0 0 1px var(--bls-line)!important}
+html body#layout .bls-drop-after{box-shadow:0 3px 0 var(--bls-accent),inset 0 0 0 1px var(--bls-line)!important}
+html body#layout .bls-drag-ghost{position:fixed!important;z-index:2147483647!important;inset:auto;margin:0!important;box-sizing:border-box;display:flex;align-items:center;padding:10px 16px;overflow:hidden;pointer-events:none!important;opacity:.94;color:var(--bls-ink);background:var(--bls-card);border:2px solid var(--bls-accent);border-radius:8px;box-shadow:0 6px 22px #0005;font-size:16px;font-weight:600}
+`.trim();
   const safeTitle=escapeCanvas(title);
   const pill=hasTemplateSkin?'<span class="bls-skin-pill">'+escapeCanvas(words.skin)+'</span>':'<span class="bls-skin-pill none">'+escapeCanvas(words.fallback)+'</span>';
   const script=validBridge?'<script nonce="'+escapeCanvas(bridge.scriptNonce)+'">('+layoutCanvasClient.toString()+')('+[bridge.nonce,revisionOf(xml),bridge.origin,geometryCss,hasTemplateSkin,words].map(v=>JSON.stringify(v).replace(/</g,'\\u003c')).join(',')+')</script>':'';
   const bar=validBridge?'':'<div class="bls-canvas-bar"><strong>body#layout · '+safeTitle+'</strong>'+pill+'</div>';
-  return '<!doctype html><html lang="'+escapeCanvas(language)+'" dir="'+dir+'"'+(['light','dark'].includes(theme)?' data-theme="'+theme+'"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+' · Layout</title><style>'+baseCss+'</style>'+(css?'<style data-template-skin="1">'+css+'</style>':'')+'<style data-studio-canvas-colors="1">'+studioColors+'</style><style data-studio-layout-overview="1">'+overviewCss+'</style></head><body id="layout"'+(bodyClass?' class="'+bodyClass+'"':'')+'>'+bar+content+script+'</body></html>';
+  return '<!doctype html><html lang="'+escapeCanvas(language)+'" dir="'+dir+'"'+(['light','dark'].includes(theme)?' data-theme="'+theme+'"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+' · Layout</title><style>'+baseCss+'</style>'+(css?'<style data-template-skin="1">'+css+'</style>':'')+'<style data-studio-canvas-colors="1">'+studioColors+'</style><style data-studio-layout-overview="1">'+overviewCss+'</style>'+(validBridge?'<style data-studio-layout-drag="1">'+dragCss+'</style>':'')+'</head><body id="layout"'+(bodyClass?' class="'+bodyClass+'"':'')+'>'+bar+content+script+'</body></html>';
 }

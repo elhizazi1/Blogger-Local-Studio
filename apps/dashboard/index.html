@@ -1646,7 +1646,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <div id="layout-board" class="board" aria-live="polite" hidden></div>
 <div id="layout-canvas-wrap" class="layout-canvas-wrap" hidden>
   <div class="layout-canvas-tools"><button type="button" class="btn" id="layout-zoom-fit" aria-pressed="false">ملاءمة العرض</button><div class="layout-zoom-group"><button class="btn" id="layout-zoom-out" type="button" aria-label="تصغير المخطط" title="تصغير المخطط">−</button><output id="layout-zoom-value" aria-live="polite" dir="ltr">100%</output><button class="btn" id="layout-zoom-in" type="button" aria-label="تكبير المخطط" title="تكبير المخطط">+</button></div></div>
-  <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين لإظهار الأداة أو إخفائها، والقلم لتحريرها، ومقبض التحريك لنقلها.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
+  <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين للإظهار أو الإخفاء، والقلم للتحرير، واسحب المقبض لنقل الأداة أو انقر عليه لاختيار الموضع.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
 </div>
 <dialog id="layout-add-dialog" aria-labelledby="layout-add-heading" aria-describedby="layout-widget-subtitle">
   <form id="layout-add-form"><div class="layout-add-head"><div><h3 id="layout-add-heading">إضافة أداة</h3><p id="layout-widget-subtitle" data-no-i18n></p></div><button type="button" class="mini" id="layout-add-close" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button></div>
@@ -2583,6 +2583,14 @@ window.addEventListener('message',event=>{
   if(msg.action==='ready'){layoutCanvasReady=true;syncCanvasState();syncCanvasGesture();return;}
   if(!layoutCanvasReady||layoutBusy||layoutStale||!layout?.editable)return;
   if(msg.action==='add'){const section=layout.sections.find(s=>s.id===msg.id);if(section)openCanvasAdd(section);return;}
+  if(msg.action==='drop'){
+    const from=findWidget(msg.id),to=layout.sections.find(s=>s.id===msg.sectionId);
+    if(!from||!to||!Number.isInteger(msg.index)||msg.index<0||msg.index>to.widgets.length||!canMoveWidget(from.widget)||!canAccept(to,from.section))return;
+    // The iframe proposes a destination only; the trusted editor owns the
+    // staged layout, checks its constraints, and never auto-saves a drop.
+    if(from.section===to&&(msg.index===from.index||msg.index===from.index+1))return;
+    moveWidget(msg.id,to.id,msg.index);return;
+  }
   if(msg.action!=='edit'&&msg.action!=='visibility'&&msg.action!=='move')return;
   const found=findWidget(msg.id);if(!found)return;
   if(msg.action==='visibility'){found.widget.visible=!found.widget.visible;syncLayoutDirty();renderLayout();return;}

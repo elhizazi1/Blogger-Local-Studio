@@ -174,3 +174,13 @@ test('a clean new touch activate move without waiting for a previous gesture sup
   assert.match(html,/lastDirectTap=\{button:current.button,at:performance.now\(\)\}/);
   assert.match(html,/duplicate\|\|\(event.detail!==0&&now<suppressClickUntil\)/);
 });
+
+test('visual grip supports a real pointer drag with a validated proposed drop and no template script',()=>{
+  const html=renderLayoutCanvas(THEME_WITH_TEMPLATE_SKIN,{bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}});
+  assert.match(html,/button\.setPointerCapture\(event.pointerId\)/);
+  assert.match(html,/document\.elementFromPoint\(x,y\)/);
+  assert.match(html,/send\('drop',d.button.dataset.blsId,destination\)/);
+  assert.match(html,/section!==d.source/);
+  assert.match(html,/bls-move\{touch-action:none;user-select:none/);
+  assert.match(html,/pointercancel','lostpointercapture'/);
+});

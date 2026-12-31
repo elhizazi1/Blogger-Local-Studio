@@ -586,7 +586,7 @@
     "layout.canvasAddConfirm": "Add and save",
     "layout.canvasSaveFirst": "Save or discard your layout edits before adding a widget.",
     "layout.canvasStale": "Reload the layout before continuing to edit.",
-    "layout.canvasActionHint": "Use the eye to show or hide a widget, the pencil to edit, and the move handle to reposition it.",
+    "layout.canvasActionHint": "Use the eye to show or hide, the pencil to edit, and drag the handle to move a widget or tap it to choose its position.",
     "layout.canvasAdded": "Widget added to the local theme.",
     "layout.canvasEmptyState": "No widgets in this section.",
     "layout.canvasPan": "Pan layout horizontally",

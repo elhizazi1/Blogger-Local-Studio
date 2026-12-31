@@ -54,3 +54,13 @@ test('phone appearance editor does not mount a live draft and section controls a
  assert.match(html,/if\(!customizeDesktopMedia.matches\)\{if\(customizeFrame.hasAttribute\('src'\)\)customizeFrame.removeAttribute\('src'\);return;\}/);
  assert.match(html,/customize-group-tools>\.studio-select\{margin:0/);
 });
+
+test('visual drop destination is checked in the trusted dashboard and staged without saving',()=>{
+ const block=html.slice(html.indexOf("if(msg.action==='drop'){"),html.indexOf("if(msg.action!=='edit'&&msg.action!=='visibility'&&msg.action!=='move')return;"));
+ assert.match(block,/Number\.isInteger\(msg.index\)/);
+ assert.match(block,/msg.index>to.widgets.length/);
+ assert.match(block,/!canMoveWidget\(from.widget\).*?!canAccept\(to,from.section\)/);
+ assert.match(block,/msg.index===from.index\|\|msg.index===from.index\+1/);
+ assert.match(block,/moveWidget\(msg.id,to.id,msg.index\)/);
+ assert.doesNotMatch(block,/api\(/);
+});
