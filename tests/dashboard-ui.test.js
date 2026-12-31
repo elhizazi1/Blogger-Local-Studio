@@ -64,3 +64,10 @@ test('visual drop destination is checked in the trusted dashboard and staged wit
  assert.match(block,/moveWidget\(msg.id,to.id,msg.index\)/);
  assert.doesNotMatch(block,/api\(/);
 });
+
+test('preview and toast geometry updates are queued outside ResizeObserver delivery',()=>{
+ assert.match(html,/new ResizeObserver\(queueToastPosition\)/);
+ assert.match(html,/new ResizeObserver\(queuePreviewFit\)/);
+ assert.match(html,/previewFitFrame=requestAnimationFrame\(\(\)=>\{previewFitFrame=0;if\(stage.clientWidth\)fitFrame\(\);\}\)/);
+ assert.doesNotMatch(html,/new ResizeObserver\(fitFrame\)/);
+});

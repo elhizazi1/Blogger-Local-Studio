@@ -1898,9 +1898,11 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
     if(rect&&rect.height&&rect.top>=innerHeight*.45&&rect.top<innerHeight&&rect.bottom>0){stack.style.setProperty('--studio-toast-action-offset',Math.ceil(innerHeight-rect.top+8)+'px');}
     else stack.style.removeProperty('--studio-toast-action-offset');
   };
-  if(nav&&typeof ResizeObserver!=='undefined')new ResizeObserver(syncBottom).observe(nav);
-  let toastScrollFrame=0;addEventListener('scroll',()=>{if(toastScrollFrame)return;toastScrollFrame=requestAnimationFrame(()=>{toastScrollFrame=0;syncBottom();});},{passive:true});
-  addEventListener('resize',syncBottom);mq.addEventListener?.('change',syncBottom);syncBottom();
+  let toastScrollFrame=0;
+  const queueToastPosition=()=>{if(toastScrollFrame)return;toastScrollFrame=requestAnimationFrame(()=>{toastScrollFrame=0;syncBottom();});};
+  if(nav&&typeof ResizeObserver!=='undefined')new ResizeObserver(queueToastPosition).observe(nav);
+  addEventListener('scroll',queueToastPosition,{passive:true});
+  addEventListener('resize',queueToastPosition);mq.addEventListener?.('change',queueToastPosition);syncBottom();
   function show(message,options={}){
     syncBottom();const initialTone=normalTone(options.tone);
     if(initialTone!=='busy'&&options.duration!==0){
@@ -2981,9 +2983,15 @@ function fitFrame(){
 const sizeButtons=[...document.querySelectorAll('[data-width]')];
 function syncFrameButtons(){sizeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.width===frameSize)));}
 for(const b of sizeButtons)b.addEventListener('click',()=>{if(frameSize===b.dataset.width)return;frameSize=b.dataset.width;syncFrameButtons();fitFrame();const path=new URL(current,location.origin);path.searchParams.delete('m');show(path.pathname+path.search+path.hash);});
-let lastStageWidth=-1;const frameObserver=new ResizeObserver(([entry])=>{const w=entry.contentRect.width;if(w!==lastStageWidth){lastStageWidth=w;fitFrame();}});frameObserver.observe(stage);
-const navFitObserver=new ResizeObserver(fitFrame);navFitObserver.observe(workspaceNav);
-addEventListener('resize',fitFrame);syncFrameButtons();fitFrame();
+// Observe dimensions without writing layout during ResizeObserver delivery.
+// An inactive preview changes to width zero and has no geometry to fit.
+let lastStageWidth=-1,previewFitFrame=0;
+function queuePreviewFit(){if(previewFitFrame)return;previewFitFrame=requestAnimationFrame(()=>{previewFitFrame=0;if(stage.clientWidth)fitFrame();});}
+if(typeof ResizeObserver!=='undefined'){
+  const frameObserver=new ResizeObserver(([entry])=>{const w=entry.contentRect.width;if(w!==lastStageWidth){lastStageWidth=w;queuePreviewFit();}});frameObserver.observe(stage);
+  const navFitObserver=new ResizeObserver(queuePreviewFit);navFitObserver.observe(workspaceNav);
+}
+addEventListener('resize',queuePreviewFit);syncFrameButtons();fitFrame();
 byId('download-template').addEventListener('click',async()=>{try{const {xml}=await api('template');const url=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download='theme.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status.textContent='تعذر تنزيل القالب: '+e.message;feedback('تعذر تنزيل القالب: '+e.message,'error');}});
 
 // Independent Blogger Theme Designer: b:skin variables, not widget settings.
