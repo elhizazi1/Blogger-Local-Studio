@@ -1975,6 +1975,8 @@ function activateTab(tab){
   if(tab==='feeds')queueMicrotask(loadFeedInspector);
   if(tab==='resources')queueMicrotask(loadResourceInspector);
   if(tab==='tools')queueMicrotask(loadStudioExtras);
+  if(tab==='posts')queueMicrotask(()=>{if(postOptionsPending)renderPosts();});
+  if(tab==='inspector')queueMicrotask(()=>{flushInspectorChoices();paintContextJson();});
   if(tab==='settings')queueMicrotask(()=>loadLanguagePackPanel?.());
   window.StudioToast?.refreshPosition();
 }
@@ -2010,9 +2012,10 @@ function previewTarget(path){
 const currentScope=()=>{const target=previewTarget(current);return target.pathname+target.search;};
 const jsonPanel=document.querySelector('#context-json-panel'),copyContext=document.querySelector('#copy-context-json');
 const wrapContext=document.querySelector('#wrap-context-json'),contextFeedback=document.querySelector('#context-json-feedback');
-let contextJson='';
-function renderContextJson(value){
-  contextJson=value?JSON.stringify(value,null,2):'';
+let contextJson='',contextJsonPending=false;
+function paintContextJson(){
+  if(!contextJsonPending||!jsonPanel.open||!document.querySelector('[data-section="inspector"]').classList.contains('active'))return;
+  contextJsonPending=false;
   const fragment=document.createDocumentFragment();
   let last=0;
   const tokens=/"(?:[^"\\]|\\.)*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/g;
@@ -2026,9 +2029,18 @@ function renderContextJson(value){
   fragment.append(contextJson.slice(last));
   details.replaceChildren(fragment);
   details.scrollTop=0;details.scrollLeft=0;
+}
+function renderContextJson(value){
+  contextJson=value?JSON.stringify(value,null,2):'';
+  // A page context can contain thousands of records. Do not create tens of
+  // thousands of highlighted spans in a closed, inactive inspector.
+  contextJsonPending=Boolean(value);
+  details.textContent='';
   contextFeedback.textContent='';copyContext.disabled=!value;
   jsonPanel.removeAttribute('aria-busy');
+  paintContextJson();
 }
+jsonPanel.addEventListener('toggle',paintContextJson);
 wrapContext.addEventListener('click',()=>{
   const wrap=wrapContext.getAttribute('aria-pressed')!=='true';
   wrapContext.setAttribute('aria-pressed',String(wrap));details.dataset.wrap=String(wrap);
@@ -2064,7 +2076,8 @@ function showContext(json){
   technical.append(heading,code);summary.append(technical);
   renderContextJson(json);
   const articles=document.querySelector('#inspector-posts');
-  if(articles)articles.value=json.selectedPost?.url||'';
+  selectedInspectorPath=json.selectedPost?.url||'';
+  if(articles)articles.value=selectedInspectorPath;
   status.textContent='نوع الصفحة: '+(labels[json.view.type]||json.view.type)+' | عدد المقالات: '+json.postCount;
 }
 async function refreshContext(target,revision){
@@ -2162,13 +2175,22 @@ async function api(path, method='GET', body){
   return value;
 }
 function fillPost(){const p=database.posts.find(p=>p.id===selectedId);const authorText=typeof p?.author==='string'?p.author:(p?.author?.name||'');const rawStatus=String(p?.status||'').toLowerCase();const statusText=p?.draft?'draft':p?.isPrivate?'private':['draft','scheduled','private'].includes(rawStatus)?rawStatus:'published';for(const [key,value] of Object.entries({'post-title':p?.title||'','post-url':p?.url||'','post-published':(typeof p?.published==='string'?/^\d{4}-\d{2}-\d{2}/.exec(p.published)?.[0]:null)||new Date().toISOString().slice(0,10),'post-labels':p?.labels?.join(', ')||'','post-status':statusText,'post-author':authorText,'post-image':p?.featuredImage??p?.image??'','post-summary':p?.summary||'','post-body':p?.body||''}))byId(key).value=value;byId('post-allow-comments').checked=p?.allowComments!==false;}
+let postOptionsPending=true,postOptionsData=null,postMissingDraft='';
 function renderPosts({preserve=postDirty}={}){
-  const select=byId('post-select');select.replaceChildren();
-  const empty=document.createElement('option');empty.value='';empty.textContent='— مقال جديد —';select.append(empty);
-  for(const p of database.posts){const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.title;opt.setAttribute('data-no-i18n','');select.append(opt);}
-  if(selectedId&&!database.posts.some(p=>p.id===selectedId)){
-    if(preserve){const opt=document.createElement('option');opt.value=selectedId;opt.textContent=byId('post-title').value||selectedId;opt.setAttribute('data-no-i18n','');select.append(opt);}
-    else selectedId=null;
+  const select=byId('post-select');
+  const missing=selectedId&&!database.posts.some(p=>p.id===selectedId);
+  if(missing&&!preserve)selectedId=null;
+  if(!document.querySelector('[data-section="posts"]').classList.contains('active')){
+    if(postOptionsData!==database.posts){select.replaceChildren();postOptionsData=null;postOptionsPending=true;}
+    if(!preserve)fillPost();return;
+  }
+  const draftKey=missing&&preserve?String(selectedId):'';
+  if(postOptionsPending||postOptionsData!==database.posts||postMissingDraft!==draftKey){
+    const fragment=document.createDocumentFragment();
+    const empty=document.createElement('option');empty.value='';empty.textContent='— مقال جديد —';fragment.append(empty);
+    for(const p of database.posts){const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.title;opt.setAttribute('data-no-i18n','');fragment.append(opt);}
+    if(draftKey){const opt=document.createElement('option');opt.value=selectedId;opt.textContent=byId('post-title').value||selectedId;opt.setAttribute('data-no-i18n','');fragment.append(opt);}
+    select.replaceChildren(fragment);postOptionsData=database.posts;postOptionsPending=false;postMissingDraft=draftKey;
   }
   select.value=selectedId||'';if(!preserve)fillPost();
 }
@@ -2181,10 +2203,19 @@ function renderInspectorChoices(previewData){
   });
   swap('post',first?.url);swap('label',firstLabel?'/search/label/'+encodeURIComponent(firstLabel):null);
   swap('archive',archive?'/'+archive[1]+'/'+archive[2]:null);swap('page',firstPage?.url);
-  const list=byId('inspector-posts'), value=list.value;
-  const blank=document.createElement('option');blank.value='';blank.textContent='اختر مقالاً من البيانات';
-  list.replaceChildren(blank);
-  for(const post of publicPosts){const opt=document.createElement('option');opt.value=post.url;opt.textContent=post.title;opt.dir='auto';opt.setAttribute('data-no-i18n','');list.append(opt);}
+  pendingInspectorPosts=publicPosts;
+  if(!document.querySelector('[data-section="inspector"]').classList.contains('active')){byId('inspector-posts').replaceChildren();return;}
+  flushInspectorChoices();
+}
+let pendingInspectorPosts=null,selectedInspectorPath='';
+function flushInspectorChoices(){
+  if(!pendingInspectorPosts||!document.querySelector('[data-section="inspector"]').classList.contains('active'))return;
+  const publicPosts=pendingInspectorPosts;pendingInspectorPosts=null;
+  const list=byId('inspector-posts'),value=selectedInspectorPath||list.value;
+  const fragment=document.createDocumentFragment();
+  const blank=document.createElement('option');blank.value='';blank.textContent='اختر مقالاً من البيانات';fragment.append(blank);
+  for(const post of publicPosts){const opt=document.createElement('option');opt.value=post.url;opt.textContent=post.title;opt.dir='auto';opt.setAttribute('data-no-i18n','');fragment.append(opt);}
+  list.replaceChildren(fragment);
   list.value=publicPosts.some(post=>post.url===value)?value:new URL(current,location.origin).pathname;
 }
 let choiceRequest=0;

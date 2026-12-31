@@ -71,3 +71,12 @@ test('preview and toast geometry updates are queued outside ResizeObserver deliv
  assert.match(html,/previewFitFrame=requestAnimationFrame\(\(\)=>\{previewFitFrame=0;if\(stage.clientWidth\)fitFrame\(\);\}\)/);
  assert.doesNotMatch(html,/new ResizeObserver\(fitFrame\)/);
 });
+
+test('large post selectors and highlighted page context are mounted only when used',()=>{
+ assert.match(html,/if\(tab==='posts'\)queueMicrotask\(\(\)=>\{if\(postOptionsPending\)renderPosts\(\);\}\)/);
+ assert.match(html,/if\(tab==='inspector'\)queueMicrotask\(\(\)=>\{flushInspectorChoices\(\);paintContextJson\(\);\}\)/);
+ assert.match(html,/!contextJsonPending\|\|!jsonPanel.open/);
+ assert.match(html,/jsonPanel.addEventListener\('toggle',paintContextJson\)/);
+ assert.match(html,/select.replaceChildren\(fragment\);postOptionsData=database.posts/);
+ assert.match(html,/list.replaceChildren\(fragment\)/);
+});
