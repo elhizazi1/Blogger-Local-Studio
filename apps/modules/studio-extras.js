@@ -190,6 +190,30 @@ export function tokenizeStudioXml(source, { maxChars=2_000_000, maxTokens=STUDIO
   }catch(e){if(e instanceof RangeError)return null;throw e;}
 }
 
+// Compact offsets can be transferred without copying hundreds of thousands
+// of token objects/strings back into the UI thread. The source stays local.
+const XML_COLOR_KINDS=['plain','tag','attribute','property','string','comment','declaration','entity','keyword','number','punctuation','cdata'];
+export function indexStudioXml(source){
+  const tokens=tokenizeStudioXml(source);
+  if(!tokens)return null;
+  const starts=new Uint32Array(tokens.length+1),kinds=new Uint8Array(tokens.length);
+  for(let i=0;i<tokens.length;i++){starts[i+1]=starts[i]+tokens[i].text.length;kinds[i]=XML_COLOR_KINDS.indexOf(tokens[i].kind);}
+  const lines=[0];for(let i=0;i<source.length;i++)if(source.charCodeAt(i)===10)lines.push(i+1);
+  return {starts,kinds,lines:Uint32Array.from(lines)};
+}
+// The same first-party local module serves as a text-only worker. No eval,
+// template code execution, external requests or changes to the source.
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+  self.addEventListener('message',event=>{
+    const {id,source}=event.data||{};
+    if(!Number.isSafeInteger(id)||typeof source!=='string')return;
+    try{
+      const index=indexStudioXml(source);
+      self.postMessage({id,index},index?[index.starts.buffer,index.kinds.buffer,index.lines.buffer]:[]);
+    }catch{self.postMessage({id,index:null});}
+  });
+}
+
 function jumpToLine(textarea, lineNumber, offsets) {
   const line = Math.max(1, Number(lineNumber) || 1);
   const lines = textarea.value.split('\n');
@@ -212,7 +236,7 @@ function extractErrorLine(err) {
 
 const formatMs = ms => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 
-export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},openThemeImport=()=>{}}={}) {
+export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},canRestoreTheme=canSwitchProject,setThemeRestoring=()=>true,themeRestored=projectSwitched,openThemeImport=()=>{}}={}) {
   container.textContent = '';
 
   const notice = el('div', { class: 'tools-status', role: 'status', 'data-tone': '' }, ['جاهز.']);
@@ -382,11 +406,37 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       say(`${t('تم فحص القالب')} (${(v.bytes / 1024).toFixed(1)} KB).`, v.readyForBlogger ? 'ok' : 'warn');
     } catch (e) { say(e.message, 'error'); }finally{validateBusy=false;if(button)button.disabled=false;}
   };
+  let themeRestoreBusy=false;
+  const restoreTheme=async event=>{
+    if(themeRestoreBusy)return;
+    themeRestoreBusy=true;const button=event.currentTarget;button.disabled=true;
+    let locked=false,result=null;
+    try{
+      const {revision}=await api('template?report=0');
+      if(typeof revision!=='string')throw new Error(t('تعذر تحميل إصدار القالب.'));
+      // Recheck after the read, because the user may have edited while it was
+      // in flight. The revision binds the confirmed operation to this disk state.
+      if(!confirmXmlDiscard()||!canRestoreTheme())return;
+      if(!confirm(t('استعادة آخر تخصيص مظهر')+'\n'+t('هل تريد استعادة هذه النسخة من القالب؟')))return;
+      if(setThemeRestoring(true)===false)return;
+      locked=true;xmlSaving=true;++xmlLoadSerial;xmlArea.readOnly=true;
+      result=await api('theme/restore','POST',{revision});
+    }catch(e){say(e.message,'error');}
+    finally{
+      if(locked){xmlSaving=false;xmlArea.readOnly=false;setThemeRestoring(false);}
+      themeRestoreBusy=false;button.disabled=false;
+    }
+    if(result){
+      themeRestored(result);
+      await Promise.allSettled([loadXml({force:true}),loadHistory(),loadLayoutChoices()]);
+      say('تمت استعادة آخر تخصيص مظهر.');
+    }
+  };
   registerCard(card('مدقّق جاهزية الرفع على Blogger', [
     el('div', { class: 'btn-flow' }, [
       el('button', { type: 'button', class: 'btn primary', text: 'فحص القالب', title: 'فحص القالب النشط', on: { click: runValidate } }),
       el('a', { href: '/__studio/api/template/export', download: 'blogger-theme.xml', class: 'btn', text: 'تصدير XML', title: 'تصدير / تنزيل XML' }),
-      el('button', { type: 'button', class: 'btn', text: 'استعادة المظهر', title: 'استعادة آخر تخصيص مظهر', on: { click: async () => { try { await api('theme/restore', 'POST', {}); say('تمت استعادة آخر تخصيص مظهر.'); } catch (e) { say(e.message, 'error'); } } } })
+      el('button', { type: 'button', class: 'btn', text: 'استعادة المظهر', title: 'استعادة آخر تخصيص مظهر', on: { click: restoreTheme } })
     ]),
     valList
   ], { id: 'bls-validator-card', group: 'audit', badge: valBadge, icon: 'shield', accent: 'teal', subtitle: 'تحقق من توافق XML وقواعد الرفع قبل نشر القالب' }));
@@ -402,98 +452,136 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   // Keep the entire source as text, but color only the visible lines plus a
   // buffer. Commercial-sized themes can have >100k lexical tokens; creating
   // that many DOM nodes on a phone is unnecessarily expensive.
-  let highlightedValue=null, highlightFrame=0, paintFrame=0, composing=false, highlightingEnabled=true;
-  let colorTokens=null,colorStarts=[],colorLines=[],colorWindow='',colorText=null;
+  let highlightedValue=null,highlightTimer=0,paintFrame=0,composing=false,highlightingEnabled=true;
+  let colorCodes=null,colorStarts=[],colorLines=[],colorWindow='',colorText=null,highlightWorker=null,workerFailed=false,highlightSerial=0;
   const highlightStatus=el('span',{class:'tools-editor-highlight-status',role:'status',hidden:true});
-  const colorKinds=['tag','attribute','property','string','comment','declaration','entity','keyword','number','punctuation','cdata'];
+  const colorKinds=XML_COLOR_KINDS.slice(1);
   const customHighlights=typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function';
   try{highlightingEnabled=localStorage.getItem('studio.xml.highlight')!=='false';}catch{}
   const clearColorRanges=()=>{if(customHighlights)for(const kind of colorKinds)CSS.highlights.delete('bls-xml-'+kind);};
   const highlightState=(state)=>{
+    if(editorFrame.dataset.highlightState===state)return;
     editorFrame.dataset.highlight=String(state==='ready');editorFrame.dataset.highlightState=state;
     highlightStatus.hidden=state!=='limit'&&state!=='layout';
     highlightStatus.textContent=state==='limit'?t('القالب كبير جداً للتلوين؛ يبقى التحرير متاحاً.'):state==='layout'?t('تعذر محاذاة التلوين في هذا العرض؛ يبقى التحرير متاحاً.'):'';
   };
   const upperIndex=(values,target)=>{let lo=0,hi=values.length;while(lo<hi){const mid=(lo+hi)>>>1;if(values[mid]<=target)lo=mid+1;else hi=mid;}return Math.max(0,lo-1);};
   const visibleColorRange=()=>{
-    const source=highlightedValue||'',step=parseFloat(getComputedStyle(xmlArea).lineHeight)||18;
-    // Wrapped line measurements are refreshed by measureWrapped; until then
-    // preserve a useful window using the current scroll fraction.
-    const at=y=>wordWrap?(lineOffsets?.length===colorLines.length?upperIndex(lineOffsets,y):Math.floor(y/Math.max(1,xmlArea.scrollHeight)*colorLines.length)):Math.floor(y/step);
-    const first=Math.min(colorLines.length-1,Math.max(0,at(xmlArea.scrollTop)-24));
-    const last=Math.min(colorLines.length,Math.max(first+1,at(xmlArea.scrollTop+xmlArea.clientHeight)+25));
-    let begin=colorLines[first]||0,end=colorLines[last]??source.length;
-    // Very long minified lines need a bounded character window, too.
+    const source=highlightedValue||'',css=getComputedStyle(xmlArea),step=parseFloat(css.lineHeight)||18;
+    if(wordWrap&&lineOffsets?.length!==colorLines.length)return null;
+    const padTop=parseFloat(css.paddingTop)||0,padBottom=parseFloat(css.paddingBottom)||0;
+    const at=y=>wordWrap?upperIndex(lineOffsets,Math.max(0,y-padTop)):Math.floor(Math.max(0,y-padTop)/step);
+    const first=Math.min(colorLines.length-1,Math.max(0,at(xmlArea.scrollTop)-2));
+    const last=Math.min(colorLines.length,Math.max(first+1,at(xmlArea.scrollTop+xmlArea.clientHeight)+3));
+    const begin=colorLines[first]||0,end=colorLines[last]??source.length;
+    const offset=wordWrap?lineOffsets[first]:first*step;
+    const nextOffset=wordWrap?(lineOffsets[last]??wrappedTotal):last*step;
+    const expectedHeight=nextOffset-offset+padTop+padBottom+(last<colorLines.length?step:0);
+    // Keep the duplicated DOM text limited to whole visible logical lines,
+    // preserving the textarea's shaping and wrapping.
+    if(end-begin>160000)return null;
+    let paintBegin=begin,paintEnd=end;
     if(end-begin>42000){
       const closest=Math.min(colorLines.length-1,Math.max(0,at(xmlArea.scrollTop)));
       const lineStart=colorLines[closest]||0,lineEnd=colorLines[closest+1]??source.length;
-      const approx=Math.max(1,parseFloat(getComputedStyle(xmlArea).fontSize)*.60);
+      const approx=Math.max(1,parseFloat(css.fontSize)*.60);
       const innerOffset=wordWrap?Math.floor(Math.max(0,xmlArea.scrollTop-(lineOffsets?.[closest]||0))/step)*Math.max(1,Math.floor(xmlArea.clientWidth/approx)):Math.floor(xmlArea.scrollLeft/approx);
-      const center=Math.min(lineEnd,lineStart+innerOffset);begin=Math.max(begin,center-16000);end=Math.min(end,center+26000);
+      const center=Math.min(lineEnd,lineStart+innerOffset);paintBegin=Math.max(begin,center-16000);paintEnd=Math.min(end,center+26000);
     }
-    return [begin,end];
+    return {begin,end,paintBegin,paintEnd,offset,expectedHeight,step};
   };
   const paintColorWindow=()=>{
-    if(!highlightingEnabled||composing||highlightedValue!==xmlArea.value||!xmlArea.clientWidth||!colorTokens)return;
-    const [begin,end]=visibleColorRange();const key=begin+':'+end;
-    if(key===colorWindow)return;colorWindow=key;
-    const colored=[];let i=upperIndex(colorStarts,begin);
-    for(;i<colorTokens.length&&colorStarts[i]<end;i++){
-      const token=colorTokens[i],from=Math.max(begin,colorStarts[i]),to=Math.min(end,colorStarts[i]+token.text.length);
-      if(token.kind!=='plain'&&to>from)colored.push({kind:token.kind,from,to});
+    if(!highlightingEnabled||composing||highlightedValue!==xmlArea.value||!xmlArea.clientWidth||!colorCodes)return;
+    const view=visibleColorRange();
+    if(!view){highlightState(wordWrap&&!lineOffsets?'pending':'layout');return;}
+    const {begin,end,paintBegin,paintEnd,offset,expectedHeight,step}=view;
+    const key=begin+':'+end+':'+paintBegin+':'+paintEnd;
+    if(key!==colorWindow){
+      colorWindow=key;
+      const colored=[];let i=upperIndex(colorStarts,paintBegin);
+      for(;i<colorCodes.length&&colorStarts[i]<paintEnd;i++){
+        const from=Math.max(paintBegin,colorStarts[i]),to=Math.min(paintEnd,colorStarts[i+1]);
+        if(colorCodes[i]&&to>from)colored.push({kind:XML_COLOR_KINDS[colorCodes[i]],from:from-begin,to:to-begin});
+      }
+      const value=highlightedValue.slice(begin,end)+(highlightedValue[end-1]==='\n'||begin===end?'\u200b':'');
+      clearColorRanges();
+      if(customHighlights){
+        colorText=document.createTextNode(value);codeColor.replaceChildren(colorText);
+        const groups=new Map();
+        for(const {kind,from,to} of colored){const range=document.createRange();range.setStart(colorText,from);range.setEnd(colorText,to);if(!groups.has(kind))groups.set(kind,new Highlight());groups.get(kind).add(range);}
+        for(const [kind,ranges] of groups)CSS.highlights.set('bls-xml-'+kind,ranges);
+      }else{
+        const fragment=document.createDocumentFragment();let pos=0;
+        for(const {kind,from,to} of colored){if(from>pos)fragment.append(document.createTextNode(value.slice(pos,from)));fragment.append(el('span',{class:'tok-'+kind,rawText:value.slice(from,to)}));pos=to;}
+        fragment.append(document.createTextNode(value.slice(pos)));codeColor.replaceChildren(fragment);
+      }
     }
-    if(customHighlights){
-      // CSS Custom Highlight ranges leave shaping, line wrapping and bidi
-      // entirely unchanged, unlike thousands of inline spans.
-      const groups=new Map();
-      for(const {kind,from,to} of colored){const range=document.createRange();range.setStart(colorText,from);range.setEnd(colorText,to);if(!groups.has(kind))groups.set(kind,new Highlight());groups.get(kind).add(range);}
-      clearColorRanges();for(const [kind,ranges] of groups)CSS.highlights.set('bls-xml-'+kind,ranges);
-    }else{
-      // Older Android WebViews still get a bounded span-based visible window.
-      const fragment=document.createDocumentFragment();let pos=0;
-      for(const {kind,from,to} of colored){if(from>pos)fragment.append(document.createTextNode(highlightedValue.slice(pos,from)));fragment.append(el('span',{class:'tok-'+kind,rawText:highlightedValue.slice(from,to)}));pos=to;}
-      fragment.append(document.createTextNode(highlightedValue.slice(pos)+(highlightedValue.endsWith('\n')?'\u200b':'')));codeColor.replaceChildren(fragment);
-      const step=parseFloat(getComputedStyle(xmlArea).lineHeight)||18;
-      highlightState(Math.abs(codeColor.scrollHeight-xmlArea.scrollHeight)<=step+2?'ready':'layout');
-    }
-    codeColor.scrollTop=xmlArea.scrollTop;codeColor.scrollLeft=xmlArea.scrollLeft;
+    const wantedTop=Math.max(0,xmlArea.scrollTop-offset);
+    codeColor.scrollTop=wantedTop;codeColor.scrollLeft=xmlArea.scrollLeft;
+    // Never hide the actual text if geometry cannot be mirrored exactly.
+    const aligned=Math.abs(codeColor.scrollHeight-Math.max(codeColor.clientHeight,expectedHeight))<=step+2&&Math.abs(codeColor.scrollTop-wantedTop)<=2&&Math.abs(codeColor.scrollLeft-xmlArea.scrollLeft)<=2;
+    highlightState(aligned?'ready':'layout');
   };
-  const syncHighlightScroll=()=>{codeColor.scrollTop=xmlArea.scrollTop;codeColor.scrollLeft=xmlArea.scrollLeft;cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paintColorWindow);};
+  const syncHighlightScroll=()=>{if(!highlightingEnabled||composing)return;if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paintColorWindow();});};
+  let colorLayoutKey='';
   const syncHighlightLayout=()=>{
+    if(!xmlArea.clientWidth)return;
     const css=getComputedStyle(xmlArea);
-    for(const property of ['fontFamily','fontSize','fontStyle','fontWeight','lineHeight','letterSpacing','wordSpacing','tabSize','whiteSpace','overflowWrap','wordBreak','textIndent','textAlign','fontKerning','fontVariantLigatures','paddingTop','paddingBottom','paddingLeft','paddingRight'])codeColor.style[property]=css[property];
-    codeColor.style.width=xmlArea.clientWidth+'px';codeColor.style.height=xmlArea.clientHeight+'px';
-    if(!highlightingEnabled||composing)highlightState('off');
-    else if(!colorTokens||highlightedValue!==xmlArea.value||!xmlArea.clientWidth){if(editorFrame.dataset.highlightState!=='limit')highlightState('pending');}
-    else{
-      colorWindow='';paintColorWindow();
-      const step=parseFloat(css.lineHeight)||18;
-      highlightState(Math.abs(codeColor.scrollHeight-xmlArea.scrollHeight)<=step+2?'ready':'layout');
+    const props=['fontFamily','fontSize','fontStyle','fontWeight','lineHeight','letterSpacing','wordSpacing','tabSize','whiteSpace','overflowWrap','wordBreak','textIndent','textAlign','fontKerning','fontVariantLigatures','paddingTop','paddingBottom','paddingLeft','paddingRight'];
+    const key=props.map(property=>css[property]).join('|')+'|'+xmlArea.clientWidth+'|'+xmlArea.clientHeight;
+    if(key!==colorLayoutKey){
+      colorLayoutKey=key;for(const property of props)codeColor.style[property]=css[property];
+      codeColor.style.width=xmlArea.clientWidth+'px';codeColor.style.height=xmlArea.clientHeight+'px';colorWindow='';
     }
-    syncHighlightScroll();
+    if(!highlightingEnabled||composing)highlightState('off');
+    else if(!colorCodes||highlightedValue!==xmlArea.value){if(editorFrame.dataset.highlightState!=='limit')highlightState('pending');}
+    else syncHighlightScroll();
+  };
+  const applyHighlightIndex=(id,index,source)=>{
+    if(id!==highlightSerial||source!==xmlArea.value||!highlightingEnabled||composing)return;
+    if(!index){highlightedValue=source;colorCodes=null;codeColor.replaceChildren();highlightState('limit');return;}
+    colorCodes=index.kinds;colorStarts=index.starts;colorLines=index.lines;highlightedValue=source;colorWindow='';syncHighlightLayout();
+  };
+  const lexHighlight=(id,source)=>{
+    if(id!==highlightSerial||!highlightingEnabled||composing)return;
+    if(!workerFailed&&typeof Worker==='function'){
+      try{
+        if(!highlightWorker)highlightWorker=new Worker(import.meta.url,{type:'module',name:'studio-xml-color'});
+        const worker=highlightWorker;
+        worker.onmessage=event=>{
+          const data=event.data||{};if(data.id!==id)return;applyHighlightIndex(id,data.index,source);
+        };
+        worker.onerror=()=>{
+          worker.terminate();if(highlightWorker===worker)highlightWorker=null;workerFailed=true;
+          if(id===highlightSerial)applyHighlightIndex(id,indexStudioXml(source),source);
+        };
+        worker.postMessage({id,source});return;
+      }catch{highlightWorker?.terminate();highlightWorker=null;workerFailed=true;}
+    }
+    applyHighlightIndex(id,indexStudioXml(source),source);
   };
   const updateHighlight=()=>{
-    cancelAnimationFrame(highlightFrame);cancelAnimationFrame(paintFrame);clearColorRanges();highlightState(highlightingEnabled&&!composing?'pending':'off');
-    if(!highlightingEnabled||composing)return;
-    highlightFrame=requestAnimationFrame(()=>{
-      if(!highlightingEnabled||composing)return;
-      const source=xmlArea.value,tokens=tokenizeStudioXml(source);
-      if(!tokens){highlightedValue=null;colorTokens=null;codeColor.replaceChildren();highlightState('limit');return;}
-      colorTokens=tokens;colorStarts=new Uint32Array(tokens.length);let offset=0;
-      for(let i=0;i<tokens.length;i++){colorStarts[i]=offset;offset+=tokens[i].text.length;}
-      colorLines=[0];for(let i=0;i<source.length;i++)if(source.charCodeAt(i)===10)colorLines.push(i+1);
-      colorText=document.createTextNode(source+(source.endsWith('\n')?'\u200b':''));codeColor.replaceChildren(colorText);highlightedValue=source;colorWindow='';syncHighlightLayout();
-    });
+    clearTimeout(highlightTimer);if(paintFrame){cancelAnimationFrame(paintFrame);paintFrame=0;}
+    const id=++highlightSerial;clearColorRanges();colorWindow='';
+    if(!highlightingEnabled||composing){highlightState('off');return;}
+    const source=xmlArea.value;
+    if(!xmlArea.clientWidth){highlightState('pending');return;}
+    if(highlightedValue===source&&colorCodes){syncHighlightScroll();return;}
+    highlightState('pending');
+    // Avoid starting a full lex on every keystroke. In modern WebViews the
+    // lex/index job runs off the UI thread with only compact offsets returned.
+    highlightTimer=setTimeout(()=>lexHighlight(id,source),180);
   };
-  xmlArea.addEventListener('compositionstart',()=>{composing=true;clearColorRanges();highlightState('off');});
+  xmlArea.addEventListener('compositionstart',()=>{composing=true;updateHighlight();});
   xmlArea.addEventListener('compositionend',()=>{composing=false;updateHighlight();});
   xmlArea.addEventListener('input',updateHighlight);
   xmlArea.addEventListener('scroll',syncHighlightScroll);
-  if(typeof ResizeObserver!=='undefined')new ResizeObserver(syncHighlightLayout).observe(xmlArea);
   const mirror = el('div', { class: 'tools-editor-mirror', 'aria-hidden': 'true', dir: 'ltr' });
   const fontOutput = el('output', { class: 'tools-editor-size', dir: 'ltr', 'aria-live': 'polite', rawText: '12px' });
   const positionOutput = el('span', { class: 'tools-editor-position', dir: 'ltr', rawText:'Ln 1 · Col 1' });
-  let fontSize = 12, wordWrap = false, lineOffsets = null, measureTimer = 0, pendingAnchor = null;
+  let fontSize = 12, wordWrap = false, lineOffsets = null, wrappedTotal=0, measureTimer = 0, pendingAnchor = null;
+  let wrapCache=null,wrapJob=null,wrapFrame=0,gutterMode='',gutterCount=0;
+  const wrapMirror=el('div',{class:'tools-editor-mirror','aria-hidden':'true',dir:'ltr'});
   try { fontSize = Math.max(10, Math.min(24, Number(localStorage.getItem('studio.xml.font')) || 12)); wordWrap = localStorage.getItem('studio.xml.wrap') === 'true'; } catch {}
   const syncPosition = () => {
     const before = xmlArea.value.slice(0, xmlArea.selectionStart);
@@ -522,32 +610,80 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     editorFrame.append(mirror);const offset=marker.getBoundingClientRect().top-mirror.getBoundingClientRect().top;
     mirror.remove();mirror.replaceChildren();return Math.max(0,offset);
   };
+  const cancelWrapJob=()=>{
+    if(wrapFrame)cancelAnimationFrame(wrapFrame);wrapFrame=0;wrapJob=null;
+    wrapMirror.remove();wrapMirror.replaceChildren();
+  };
+  const scheduleWrapped=()=>{
+    clearTimeout(measureTimer);cancelWrapJob();lineOffsets=null;
+    measureTimer=setTimeout(measureWrapped,100);
+  };
   const measureWrapped = () => {
     clearTimeout(measureTimer);measureTimer=0;
     if(!wordWrap||!xmlArea.clientWidth)return;
-    const css=getComputedStyle(xmlArea),lineHeight=parseFloat(css.lineHeight)||fontSize*1.5;
-    const lines=xmlArea.value.split('\n');
-    // Protect phone memory on unusually large templates. The position and jump controls remain usable.
-    if(lines.length>15000||xmlArea.value.length>2000000){lineGutter.hidden=true;lineOffsets=null;restoreEditorAnchor();return;}
-    lineGutter.hidden=false;
+    const css=getComputedStyle(xmlArea),lineHeight=parseFloat(css.lineHeight)||fontSize*1.5,source=xmlArea.value;
     const contentWidth=xmlArea.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
     if(contentWidth<=0)return;
-    mirror.style.width=contentWidth+'px';mirror.style.fontFamily=css.fontFamily;mirror.style.fontSize=css.fontSize;mirror.style.lineHeight=css.lineHeight;mirror.style.tabSize=css.tabSize;
-    const fragments=document.createDocumentFragment();
-    for(const line of lines){const row=document.createElement('div');row.textContent=line||'​';fragments.append(row);}
-    mirror.replaceChildren(fragments);editorFrame.append(mirror);
-    const numbers=document.createDocumentFragment();lineOffsets=[];let y=0;
-    for(let i=0;i<mirror.children.length;i++){const row=mirror.children[i];const height=Math.max(lineHeight,row.getBoundingClientRect().height);const number=document.createElement('div');number.textContent=String(i+1);number.style.height=height+'px';numbers.append(number);lineOffsets.push(y);y+=height;}
-    mirror.remove();mirror.replaceChildren();lineGutter.replaceChildren(numbers);restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;syncHighlightScroll();
+    const lines=source.split('\n'),key=[contentWidth,css.fontFamily,css.fontSize,css.lineHeight,css.tabSize].join('|');
+    if(wrapJob?.source===source&&wrapJob.key===key)return;
+    cancelWrapJob();
+    // Protect phone memory on unusually large templates. The position and jump controls remain usable.
+    if(lines.length>15000||source.length>2000000){lineGutter.hidden=true;lineOffsets=null;restoreEditorAnchor();syncHighlightScroll();return;}
+    lineGutter.hidden=false;
+    const prior=wrapCache?.key===key?wrapCache:null;
+    const heights=new Float64Array(lines.length);
+    let first=0,last=lines.length,oldLast=prior?.lines.length||0;
+    if(prior){
+      while(first<Math.min(lines.length,prior.lines.length)&&lines[first]===prior.lines[first]){heights[first]=prior.heights[first];first++;}
+      while(last>first&&oldLast>first&&lines[last-1]===prior.lines[oldLast-1]){heights[--last]=prior.heights[--oldLast];}
+    }
+    const finish=()=>{
+      const job=wrapJob;
+      if(!job||job.source!==xmlArea.value||!wordWrap||!xmlArea.clientWidth){cancelWrapJob();return;}
+      const offsets=new Float64Array(lines.length);let y=0;
+      for(let i=0;i<lines.length;i++){offsets[i]=y;y+=heights[i];}
+      // A common single-line edit reuses all gutter rows except the changed
+      // range. A changed width/font or line count receives a fresh exact gutter.
+      if(prior&&gutterMode==='wrapped'&&gutterCount===lines.length&&prior.lines.length===lines.length){
+        for(let i=first;i<last;i++)lineGutter.children[i].style.height=heights[i]+'px';
+      }else{
+        const numbers=document.createDocumentFragment();
+        for(let i=0;i<lines.length;i++){const number=document.createElement('div');number.textContent=String(i+1);number.style.height=heights[i]+'px';numbers.append(number);}
+        lineGutter.replaceChildren(numbers);
+      }
+      gutterMode='wrapped';gutterCount=lines.length;lineOffsets=offsets;wrappedTotal=y;wrapCache={key,lines,heights};
+      cancelWrapJob();restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;syncHighlightScroll();
+    };
+    wrapJob={source,key};
+    if(first===last){finish();return;}
+    wrapMirror.style.width=contentWidth+'px';wrapMirror.style.fontFamily=css.fontFamily;wrapMirror.style.fontSize=css.fontSize;wrapMirror.style.lineHeight=css.lineHeight;wrapMirror.style.tabSize=css.tabSize;
+    let cursor=first;
+    const measureBatch=()=>{
+      wrapFrame=0;
+      if(wrapJob?.source!==xmlArea.value||!wordWrap||!xmlArea.clientWidth){cancelWrapJob();return;}
+      const fragment=document.createDocumentFragment();let chars=0,stop=cursor;
+      // Split style/layout work over animation frames instead of one 6000+
+      // row forced layout. Cache line heights by geometry between edits.
+      while(stop<last&&stop-cursor<192&&(chars<26000||stop===cursor)){const row=document.createElement('div');row.textContent=lines[stop]||'\u200b';fragment.append(row);chars+=lines[stop].length;stop++;}
+      wrapMirror.replaceChildren(fragment);editorFrame.append(wrapMirror);
+      for(let i=cursor;i<stop;i++)heights[i]=Math.max(lineHeight,wrapMirror.children[i-cursor].getBoundingClientRect().height);
+      wrapMirror.remove();wrapMirror.replaceChildren();cursor=stop;
+      if(cursor<last)wrapFrame=requestAnimationFrame(measureBatch);else finish();
+    };
+    wrapFrame=requestAnimationFrame(measureBatch);
   };
   const syncLineNumbers = () => {
     syncPosition();lineOffsets=null;clearTimeout(measureTimer);
+    if(wordWrap){scheduleWrapped();return;}
+    cancelWrapJob();
     const count = Math.max(1, xmlArea.value.split('\n').length);
-    if(wordWrap){measureTimer=setTimeout(measureWrapped,100);return;}
     lineGutter.hidden=false;
-    const out = new Array(count);
-    for (let i = 0; i < count; i++) out[i] = i + 1;
-    lineGutter.textContent=out.join('\n');restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;
+    if(gutterMode!=='plain'||gutterCount!==count){
+      const out = new Array(count);
+      for (let i = 0; i < count; i++) out[i] = i + 1;
+      lineGutter.textContent=out.join('\n');gutterMode='plain';gutterCount=count;
+    }
+    restoreEditorAnchor();lineGutter.scrollTop=xmlArea.scrollTop;
   };
   const goToEditorLine = n => {
     if(wordWrap&&!lineOffsets)measureWrapped();
@@ -632,7 +768,21 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   xmlArea.addEventListener('input', syncLineNumbers);
   xmlArea.addEventListener('scroll', () => { lineGutter.scrollTop = xmlArea.scrollTop; });
   for(const event of ['click','keyup','select'])xmlArea.addEventListener(event,syncPosition);
-  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(wordWrap&&xmlArea.clientWidth){clearTimeout(measureTimer);measureTimer=setTimeout(measureWrapped,100);}}).observe(xmlArea);
+  // Coalesce measurement/writes after ResizeObserver delivery. A hidden
+  // textarea has no useful geometry and must never trigger a forced layout.
+  let editorResizeFrame=0,lastWrapWidth=0;
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{
+    if(editorResizeFrame)return;
+    editorResizeFrame=requestAnimationFrame(()=>{
+      editorResizeFrame=0;
+      if(!xmlArea.clientWidth||!xmlArea.clientHeight){clearTimeout(measureTimer);cancelWrapJob();lastWrapWidth=0;return;}
+      syncHighlightLayout();
+      if(highlightedValue!==xmlArea.value)updateHighlight();
+      const width=xmlArea.clientWidth;
+      if(wordWrap&&(width!==lastWrapWidth||!lineOffsets&&!wrapJob))scheduleWrapped();
+      lastWrapWidth=width;
+    });
+  }).observe(xmlArea);
   applyEditorView();
   const xmlDirty=()=>xmlArea.value!==xmlBaseline;
   const confirmXmlDiscard=()=>!xmlSaving&&(!xmlDirty()||confirm(t('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟')));
@@ -641,11 +791,15 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     if(explicit&&!confirmXmlDiscard())return;
     const serial=++xmlLoadSerial, snapshot=xmlArea.value;
     try {
-      const tmpl = await api('template');
+      const query='template?report=0'+(!explicit&&!force&&editorRevision?'&revision='+encodeURIComponent(editorRevision):'');
+      const tmpl = await api(query);
       // An input or save while the read was in flight wins over the stale response.
       if(serial!==xmlLoadSerial||xmlSaving||xmlArea.value!==snapshot)return;
       if(typeof tmpl.revision!=='string')throw new Error(t('تعذر تحميل إصدار القالب.'));
-      xmlArea.value=xmlBaseline=tmpl.xml||'';editorRevision=tmpl.revision;
+      if(tmpl.unchanged===true&&tmpl.revision===editorRevision)return;
+      if(typeof tmpl.xml!=='string')throw new Error(t('تعذر تحميل إصدار القالب.'));
+      if(tmpl.xml===xmlArea.value){xmlBaseline=tmpl.xml;editorRevision=tmpl.revision;if(explicit||force){resetXmlSearch();xmlErrorBadge.style.display='none';}return;}
+      xmlArea.value=xmlBaseline=tmpl.xml;editorRevision=tmpl.revision;
       syncLineNumbers();resetXmlSearch();updateHighlight();xmlErrorBadge.style.display='none';
       say('تم تحميل القالب المحلي النشط.','ok',{toast:false});
     } catch (e) {if(serial===xmlLoadSerial)say(e.message, 'error');}
@@ -727,10 +881,14 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const typeSelect = el('select', {}, ['HTML', 'Text', 'LinkList', 'TextList', 'Image', 'Label', 'BlogArchive', 'PopularPosts', 'FeaturedPost', 'PageList', 'Profile', 'BlogSearch', 'Attribution'].map(wt => el('option', { value: wt, rawText: wt })));
   const titleInput = el('input', { type: 'text', placeholder: 'عنوان الإضافة' });
   const targetWidgetSelect = el('select', { 'aria-label': 'widget' });
-  let choicesRevision;
+  let choicesRevision,choicesReadSerial=0;
   const loadLayoutChoices = async () => {
+    const serial=++choicesReadSerial;
     try {
-      const lay = await api('layout');choicesRevision=lay.revision;const section=secSelect.value,widget=targetWidgetSelect.value;
+      const lay = await api('layout'+(choicesRevision?'?choicesRevision='+encodeURIComponent(choicesRevision):''));
+      if(serial!==choicesReadSerial)return;
+      if(lay.unchanged===true&&lay.revision===choicesRevision)return;
+      choicesRevision=lay.revision;const section=secSelect.value,widget=targetWidgetSelect.value;
       secSelect.textContent = '';
       targetWidgetSelect.textContent = '';
       for (const s of lay.sections || []) {
@@ -743,7 +901,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       if (!targetWidgetSelect.options.length) targetWidgetSelect.appendChild(el('option', { value: '', text: 'لا توجد إضافات' }));
       if([...secSelect.options].some(o=>o.value===section))secSelect.value=section;
       if([...targetWidgetSelect.options].some(o=>o.value===widget))targetWidgetSelect.value=widget;
-    } catch (e) { say(e.message, 'error'); }
+    } catch (e) {if(serial===choicesReadSerial)say(e.message, 'error');}
   };
   registerCard(card('إضافة / نسخ / حذف الإضافات في التخطيط', [
     el('div', { class: 'tools-fields' }, [secSelect, typeSelect, el('div', { class: 'tools-span-all' }, [titleInput])]),
@@ -2167,9 +2325,17 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const projectFileTimer=setInterval(()=>{if(!container.isConnected)clearInterval(projectFileTimer);else if(projectFilesVisible())readProjectFiles();},4000);
 
   if(location.hash==='#tools/blogger')applyFilter('blogger');
+  const refreshPending=new Map();
+  const refreshOne=loader=>{
+    if(refreshPending.has(loader))return refreshPending.get(loader);
+    const pending=Promise.resolve().then(loader).finally(()=>refreshPending.delete(loader));
+    refreshPending.set(loader,pending);return pending;
+  };
   return {
     hasXmlEdits:xmlDirty,confirmXmlDiscard,templateReplaced:()=>loadXml({force:true}),
     hasUnsavedEdits:()=>xmlDirty()||pageDirty()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
-    refresh() { loadXml(); loadHistory(); loadLayoutChoices(); loadPages(); loadComments(); loadBloggerStatus(); loadWorkspaces(); refreshPluginPanels(); readProjectFiles(); }
+    refresh() {
+      return Promise.allSettled([loadXml,loadHistory,loadLayoutChoices,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
+    }
   };
 }

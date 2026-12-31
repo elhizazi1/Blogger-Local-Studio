@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tokenizeStudioXml} from '../apps/modules/studio-extras.js';
+import {tokenizeStudioXml,indexStudioXml} from '../apps/modules/studio-extras.js';
 import {readFile} from 'node:fs/promises';
 const join=tokens=>tokens.map(t=>t.text).join('');
 test('XML lexer preserves exact bytes and distinguishes tag attributes, strings, entities and comments',()=>{
@@ -30,4 +30,14 @@ test('real built-in theme remains byte-identical through lexical highlighting',a
 test('large template with more than 65,000 lexical segments preserves every character',()=>{
  const source='<html>\n'+Array.from({length:6500},(_,i)=>`<b:widget id="item${i}" title="عنوان ${i}" visible="true"><b:includable id="main">&amp;</b:includable></b:widget>`).join('\n')+'\n</html>';
  const tokens=tokenizeStudioXml(source);assert.ok(tokens.length>65000);assert.ok(tokens.length<350000);assert.equal(join(tokens),source);
+});
+
+test('worker index compactly describes exact UTF-16 token and line boundaries',()=>{
+ const source='<b:skin><![CDATA[.x{color:#abc}]]></b:skin>\n<b:widget id="x" title="عربي 😀"><!-- text --></b:widget>\n';
+ const tokens=tokenizeStudioXml(source),index=indexStudioXml(source);
+ assert.ok(index.starts instanceof Uint32Array);assert.ok(index.kinds instanceof Uint8Array);assert.ok(index.lines instanceof Uint32Array);
+ assert.equal(index.starts.length,tokens.length+1);assert.equal(index.starts.at(-1),source.length);
+ for(let i=0;i<tokens.length;i++)assert.equal(source.slice(index.starts[i],index.starts[i+1]),tokens[i].text);
+ assert.deepEqual([...index.lines],[0,source.indexOf('\n')+1,source.length]);
+ assert.equal(indexStudioXml('x'.repeat(2_000_001)),null);
 });

@@ -142,3 +142,19 @@ test('layout frame is opaque-origin, CSP nonce restricted, localized and does no
     assert.equal(await readFile(join(isolated,'fixtures/templates/example.xml'),'utf8'),xml);
   }finally{app?.close();await rm(isolated,{recursive:true,force:true});}
 });
+
+test('raw editor and tools layout selectors can revalidate without resending unchanged source',()=>withServer(async({base,file})=>{
+ const raw=async suffix=>(await (await fetch(base+'/__studio/api/template'+suffix)).json());
+ const full=await raw(''),light=await raw('?report=0');
+ assert.equal(typeof full.xml,'string');assert.ok(full.report);
+ assert.deepEqual(light,{xml:full.xml,revision:full.revision});
+ assert.deepEqual(await raw('?report=0&revision='+light.revision),{revision:light.revision,unchanged:true});
+ const layout=await get(base),choices=async revision=>(await (await fetch(base+'/__studio/api/layout?choicesRevision='+revision)).json());
+ assert.deepEqual(await choices(layout.revision),{revision:layout.revision,unchanged:true});
+ const edited=full.xml+'\n<!-- outside editor -->\n';
+ await writeFile(file('example.xml'),edited);
+ const changed=await raw('?report=0&revision='+full.revision);
+ assert.equal(changed.xml,edited);assert.notEqual(changed.revision,full.revision);
+ const changedChoices=await choices(layout.revision);assert.ok(Array.isArray(changedChoices.sections));assert.equal(changedChoices.revision,changed.revision);
+ assert.equal((await fetch(base+'/__studio/api/template?report=0',{headers:{Origin:'http://evil.example'}})).status,403);
+},'fixtures/defaults/theme.xml'));

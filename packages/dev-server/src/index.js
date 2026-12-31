@@ -557,7 +557,13 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           notify(); sendJSON(response, 200, { ok: true, ...result }); return;
         }
         if (url.pathname === '/__studio/api/template' && request.method === 'GET') {
-          const xml = await readFile(template, 'utf8'); sendJSON(response, 200, { xml, revision:revisionOf(xml),report: scanTemplate(xml) }); return;
+          const xml = await readFile(template, 'utf8'),revision=revisionOf(xml);
+          // The raw editor needs XML only on a changed revision. Keep the
+          // original full/report response by default for existing clients.
+          if(url.searchParams.get('report')==='0'){
+            sendJSON(response,200,url.searchParams.get('revision')===revision?{revision,unchanged:true}:{xml,revision});return;
+          }
+          sendJSON(response, 200, { xml, revision,report: scanTemplate(xml) }); return;
         }
         if (url.pathname === '/__studio/api/template/presets' && request.method === 'GET') {
           const report=await save(async()=>{
@@ -643,10 +649,13 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
         }
         if (url.pathname === '/__studio/api/layout' && request.method === 'GET') {
           const report=await save(async()=>{
-            const xml=await readFile(template,'utf8');
+            const xml=await readFile(template,'utf8'),revision=revisionOf(xml);
+            // The tools selector can reuse its exact revision snapshot; all
+            // normal layout callers still receive complete recovery metadata.
+            if(url.searchParams.get('choicesRevision')===revision)return {revision,unchanged:true};
             let layout;try{layout=analyzeLayout(xml);}catch(error){throw Object.assign(new Error('Template XML is invalid: '+error.message),{status:422});}
             const {layoutBackup}=await recoveryPaths();
-            return {revision:revisionOf(xml),canRestore:await hasRecoveryXml(layoutBackup),...layout};
+            return {revision,canRestore:await hasRecoveryXml(layoutBackup),...layout};
           });
           sendJSON(response,200,report);return;
         }
