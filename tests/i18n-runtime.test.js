@@ -19,24 +19,24 @@ function text(value){
   return node;
 }
 function descendants(root){return (root.childNodes||[]).flatMap(n=>[n,...descendants(n)]);}
-async function runtime({saved='en',manual=false,delay={}}={}){
+async function runtime({saved='en',manual=false,delay={},extras=[]}={}){
   const html=element('html',{},[]),storage=new Map([['studio.lang',saved]]),events={};
   const document={
     nodeType:9,documentElement:html,currentScript:{hasAttribute(k){return k==='data-manual'&&manual}},
     createTextNode:text,
     createTreeWalker(root){const nodes=descendants(root);let i=0;return{nextNode(){return nodes[i++]||null}}},
   };
-  const info={source,languages:[ar.meta,en.meta]};
+  const info={source,languages:[ar.meta,en.meta,...extras.map(locale=>locale.meta)]};
   const context={document,NodeFilter:{SHOW_ELEMENT:1,SHOW_TEXT:2},MutationObserver:class {observe(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{languages:['ar-MA']},setTimeout,clearTimeout,window:{addEventListener(type,fn){events[type]=fn;}},fetch:async url=>{
-    let value=url.endsWith('/api/locales')?info:url.endsWith('ar.json')?ar:en;
-    const key=url.endsWith('ar.json')?'ar':url.endsWith('en.json')?'en':null;
+    const key=/\/locales\/([^/]+)\.json$/.exec(url)?.[1]||null;
+    let value=url.endsWith('/api/locales')?info:key==='ar'?ar:key==='en'?en:extras.find(locale=>locale.meta.code===key);
     if(key&&delay[key]) await new Promise(r=>setTimeout(r,delay[key]));
     return {ok:true,json:async()=>value};
   }};
   runInNewContext(client,context);
   const i18n=context.window.StudioI18n;
   await i18n.ready;
-  return {html,i18n,storage,events};
+  return {html,i18n,storage,events,info};
 }
 
 test('catalogues contain only metadata/strings, all UI sources have consistent translations',()=>{
@@ -145,4 +145,17 @@ test('manual shadow-root mode updates only observed roots when language changes'
   await i18n.setLanguage('ar'); assert.equal(root.textContent,'حفظ');
   await i18n.setLanguage('en'); assert.equal(root.textContent,'Save');
   assert.equal(html.textContent,'حفظ');
+});
+
+test('an older locale response cannot reactivate a pack removed during language selection',async()=>{
+  const extra={meta:{...en.meta,code:'zz',name:'Test locale',nativeName:'Test',dir:'rtl'},strings:en.strings};
+  const {html,i18n,storage,info}=await runtime({extras:[extra],delay:{zz:40}});
+  const pending=i18n.setLanguage('zz');
+  info.languages=[ar.meta,en.meta];
+  await i18n.refreshLanguages();
+  assert.equal(await pending,false);
+  assert.equal(i18n.language,'en');
+  assert.equal(html.getAttribute('dir'),'ltr');
+  assert.equal(storage.get('studio.lang'),'en');
+  assert.equal(i18n.languages.some(l=>l.code==='zz'),false);
 });

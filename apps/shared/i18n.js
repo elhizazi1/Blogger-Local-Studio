@@ -294,7 +294,10 @@
     var wantEnglish = code !== 'en';
     return Promise.all([getJSON('/__studio/locales/' + encodeURIComponent(code) + '.json'), wantEnglish ? getJSON('/__studio/locales/en.json').catch(function () { return { strings: {} }; }) : Promise.resolve({ strings: {} })])
       .then(function (files) {
-        if (serial !== requestSerial) return false; // an older response cannot override the latest selection
+        // A catalog refresh can remove the chosen pack while its older
+        // locale response is still in flight. Do not resurrect that deleted
+        // language or persist a selection absent from both selectors.
+        if (serial !== requestSerial || !state.languages.some(function (l) { return l.code === code; })) return false;
         state.code = code;
         state.strings = files[0].strings || {};
         state.fallback = files[1].strings || {};
