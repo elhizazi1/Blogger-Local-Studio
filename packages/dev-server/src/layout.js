@@ -434,6 +434,21 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     }).join('\n')).join('\n');
     if(css){const style=document.createElement('style');style.textContent=css;document.head.insertBefore(style,document.querySelector('[data-template-skin]')||document.querySelector('[data-studio-canvas-colors]'));}
   } catch (_) { /* CSSOM unavailable: authored template-skin & semantic fallback still render. */ }
+  // Authored layout skins often float two 50%-wide cards (or place cards in
+  // adjacent grid tracks) with no gutter. Keep those exact tracks and give
+  // only side-by-side widget lists a visible inset between card surfaces.
+  const updateCardGutters=()=>{
+    for(const section of sections.values()){
+      const list=section.querySelector('.bls-sec-widgets');
+      const rects=[...list.querySelectorAll(':scope > .bls-widget')].map(card=>card.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+      const adjacent=rects.some((a,i)=>rects.slice(i+1).some(b=>
+        Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1&&
+        (a.right<=b.left+1||b.right<=a.left+1)));
+      list.toggleAttribute('data-bls-side-by-side',adjacent);
+    }
+  };
+  updateCardGutters();
+  addEventListener('resize',updateCardGutters);
   // A separate narrowly scoped gesture bridge operates only in expanded mode,
   // even in WebViews where native page pinch is disabled. Coordinates reported
   // by screenX/Y are stable while the parent scales the frame.
@@ -448,7 +463,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   addEventListener('message',event=>{
     const msg=event.data;
     if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-gesture-state'||msg.nonce!==nonce||msg.revision!==revision||typeof msg.expanded!=='boolean'||!Number.isFinite(msg.scale)||msg.scale<=0||msg.scale>2)return;
-    expanded=msg.expanded;scale=msg.scale;document.documentElement.toggleAttribute('data-bls-large-cards',msg.largeCards===true);document.documentElement.style.touchAction=expanded?'none':'';
+    expanded=msg.expanded;scale=msg.scale;document.documentElement.toggleAttribute('data-bls-large-cards',msg.largeCards===true);updateCardGutters();document.documentElement.style.touchAction=expanded?'none':'';
     document.body.style.touchAction=expanded?'none':'';
     if(!expanded){touch=null;suppressClickUntil=0;}
     if(expanded&&Number.isFinite(msg.scrollY)&&msg.scrollY>=0)window.scrollTo(0,msg.scrollY);
@@ -504,6 +519,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       const add=el.querySelector('[data-bls-action="add"]');if(add)add.disabled=!!msg.disabled||!sec.allowAdd;
       const empty=el.querySelector('.bls-empty');if(empty)empty.hidden=!!sec.widgets.length||!!sec.allowAdd;
     }
+    updateCardGutters();
   });
   send('ready','');
 }
@@ -585,6 +601,8 @@ body#layout .bls-sec-head{display:flex;align-items:center;justify-content:space-
 body#layout .bls-sec-title{font-size:14px;font-weight:700;overflow-wrap:anywhere}
 body#layout .bls-sec-head code,body#layout .bls-wm code{font:11px ui-monospace,monospace;direction:ltr;overflow-wrap:anywhere}
 body#layout .bls-sec-widgets{display:flow-root;min-width:0}
+body#layout .bls-sec-widgets[data-bls-side-by-side]>.bls-widget.is-hidden{position:relative}
+body#layout .bls-sec-widgets[data-bls-side-by-side]>.bls-widget.is-hidden::after{content:"";position:absolute;inset:0;border:1px dashed var(--bls-line);border-radius:6px;pointer-events:none}
 body#layout .bls-sec-widgets > .bls-widget + .bls-widget{margin-block-start:6px}
 body#layout .bls-widget{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0;padding:7px 8px;min-width:0;border:1px solid #d0ddda;border-radius:6px}
 body#layout .bls-widget .widget-content{display:block;min-width:0;flex:1 1 60px;padding:0;margin:0;width:auto}
@@ -647,6 +665,8 @@ html body#layout .bls-widget-tools{flex:0 0 auto;align-items:center;gap:2px;marg
 html body#layout .bls-widget-tools .bls-action{min-width:32px!important;height:32px!important;padding:4px!important}
 html body#layout .widget.bls-widget{min-height:58px!important;height:58px!important;padding:7px 8px!important;border:2px solid transparent!important;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--bls-line)!important;border-radius:8px!important}
 html body#layout .bls-widget.is-hidden{outline:1px dashed var(--bls-line);outline-offset:-4px}
+html body#layout .bls-sec-widgets[data-bls-side-by-side]>.widget.bls-widget{border-inline-width:8px!important;border-radius:14px / 8px!important}
+html body#layout .bls-sec-widgets[data-bls-side-by-side]>.bls-widget.is-hidden{outline:none!important;box-shadow:inset 0 0 0 1px var(--bls-line)!important}
 html body#layout .bls-widget .bls-wt strong{font-size:14px!important;line-height:1.15!important}
 html body#layout .bls-widget .bls-wm,html body#layout .bls-widget .bls-wm code{font-size:11px!important}
 html body#layout .bls-section h4.bls-sec-head{justify-content:center;gap:5px;padding:5px 6px!important;margin:0 0 7px!important;border:1px solid var(--bls-line)!important;border-radius:6px!important;background:var(--bls-bg)!important;text-align:center!important}

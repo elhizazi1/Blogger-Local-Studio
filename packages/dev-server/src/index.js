@@ -175,6 +175,7 @@ export async function ensureWorkingFiles(root,{engineRoot=root,templateFile=reso
 
 export async function startServer({ port = 4173, host = '127.0.0.1', root = process.cwd(), engineRoot = root, templateFile = resolve(root,'fixtures/templates/example.xml'), authDirectory = resolve(root,'.bls-auth'), libraryPath = 'plugin-library/', projectDirectory = null, offline = process.env.BLS_OFFLINE !== '0', allowCdnScripts = process.env.BLS_ALLOW_CDN_SCRIPTS === '1', allowLanApi = process.env.BLS_ALLOW_LAN_API === '1', fetchAsset, warmAssets = true, startupVersion, welcomeAtRoot = true } = {}) {
   const frameFeedToken = randomUUID();
+  const themeDrafts = new Map(); // short-lived, one-use, host-bound in-memory render candidates
   const adminBarScript = `<script>(${adminBarClient.toString()})(${JSON.stringify(frameFeedToken)})</script>`;
   await ensureWorkingFiles(root,{engineRoot,templateFile});
   const assets=createAssetCache({directory:resolve(root,'.bls-cache/assets-v1'), offline, fetchAsset});
@@ -485,11 +486,21 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const canRestore = await access(customizeBackup).then(() => true, () => false);
           sendJSON(response, 200, { ...inspectTheme(await readFile(template, 'utf8')), canRestore }); return;
         }
+        if (url.pathname === '/__studio/api/theme/preview' && request.method === 'POST') {
+          if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||'')) {sendJSON(response,415,{error:'Theme preview requires JSON'});return;}
+          const input=await readBody(request),original=await readFile(template,'utf8');
+          let next;try{if(revisionOf(original)!==input?.revision)throw new Error('Template changed; reload customization first');next=input?.changes&&typeof input.changes==='object'&&!Array.isArray(input.changes)&&!Object.keys(input.changes).length&&input.additionalCss===undefined?{xml:original}:changeTheme(original,input?.revision,input?.changes,input?.additionalCss);}catch(error){throw Object.assign(error,{status:error.message==='Template changed; reload customization first'?409:422});}
+          const now=Date.now();
+          for(const [id,draft] of themeDrafts)if(draft.expires<=now)themeDrafts.delete(id);
+          while(themeDrafts.size>=4)themeDrafts.delete(themeDrafts.keys().next().value);
+          const token=randomUUID();themeDrafts.set(token,{xml:next.xml,revision:input.revision,host:hostHeader,peer,expires:now+60000});
+          sendJSON(response,200,{token});return;
+        }
         if (url.pathname === '/__studio/api/theme' && request.method === 'PUT') {
           const input = await readBody(request);
           const result = await save(async () => {
             const original = await readFile(template, 'utf8');
-            let next;try{next=changeTheme(original,input?.revision,input?.changes);}catch(error){throw Object.assign(error,{status:error.message==='Template changed; reload customization first'?409:422});}
+            let next;try{next=changeTheme(original,input?.revision,input?.changes,input?.additionalCss);}catch(error){throw Object.assign(error,{status:error.message==='Template changed; reload customization first'?409:422});}
             if (next.xml === original) return { revision: next.revision };
             const tmp = template + '.' + randomUUID() + '.tmp';
             const tmpBackup = customizeBackup + '.' + randomUUID() + '.tmp';
@@ -1476,7 +1487,21 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
     if (url.pathname === '/favicon.ico') { response.writeHead(204); response.end(); return; }
     if (url.pathname === '/health') { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ ok: true, version })); return; }
     try {
-      const [xml,{database,labelAliases}] = await Promise.all([readFile(template, 'utf8'),getPreview(url)]);
+      const draftToken=url.searchParams.get('__bls_theme_draft');
+      let draft=null;
+      if(draftToken){
+        const item=themeDrafts.get(draftToken);
+        const peer=String(request.socket.remoteAddress||'');
+        if(request.method!=='GET'||url.pathname!=='/'||request.headers['sec-fetch-dest']!=='iframe'||request.headers['sec-fetch-site']!=='same-origin'||!item||item.expires<=Date.now()||item.host!==request.headers.host||item.peer!==peer){
+          response.writeHead(404,{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'});response.end('Appearance preview unavailable');return;
+        }
+        themeDrafts.delete(draftToken);
+        url.searchParams.delete('__bls_theme_draft');
+        draft=item;
+      }
+      const [savedXml,{database,labelAliases}] = await Promise.all([readFile(template, 'utf8'),getPreview(url)]);
+      if(draft&&revisionOf(savedXml)!==draft.revision){response.writeHead(409,{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'});response.end('Template changed; reload customization first');return;}
+      const xml=draft?.xml??savedXml;
       const origin = resolvePreviewOrigin(request.headers.host);
       const scope = previewScope(database,url,request,xml,origin,labelAliases);
       // View requests are fetched by the theme's own scripts and parsed as documents: keep them clean.
@@ -1549,7 +1574,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       const offlineCsp="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; form-action 'self'; base-uri 'none'";
       const cdnScriptSrc = allowCdnScripts && !offline ? ' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://ajax.googleapis.com' : '';
       const onlineCsp = `default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com/external_hosted/clipboardjs/ https://cdn.jsdelivr.net/npm/ https://code.jquery.com/ https://translate.google.com/translate_a/ https://translate.googleapis.com/ https://www.gstatic.com/_/translate_http/${cdnScriptSrc}; style-src 'unsafe-inline' 'self' https:; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com https://translate.google.com; frame-src 'none'; form-action 'self'; base-uri 'none'`;
-      response.writeHead(scope.view.isError ? 404 : 200, { ...(isViewRequest ? { 'Access-Control-Allow-Origin': '*' } : {}), 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': (offline ? offlineCsp : onlineCsp) + "; sandbox allow-scripts allow-forms allow-popups", 'X-Content-Type-Options': 'nosniff' });
+      response.writeHead(scope.view.isError ? 404 : 200, { ...(isViewRequest ? { 'Access-Control-Allow-Origin': '*' } : {}), ...(draft ? {'Cache-Control':'no-store'} : {}), 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': (offline ? offlineCsp : onlineCsp) + "; sandbox allow-scripts allow-forms allow-popups", 'X-Content-Type-Options': 'nosniff' });
       response.end(html);
     } catch (error) {
       response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });

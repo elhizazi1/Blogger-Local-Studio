@@ -1257,6 +1257,27 @@
     "apiError.themeNoSkin": "No b:skin found",
     "apiError.themeIncomplete": "Variable update incomplete",
     "layout.fullscreenEnter": "Enter full screen",
-    "layout.fullscreenExit": "Exit full screen"
+    "layout.fullscreenExit": "Exit full screen",
+    "customize.live": "Live preview",
+    "customize.groups": "Appearance groups",
+    "customize.resetSection": "Reset section",
+    "customize.desktop": "Desktop",
+    "customize.mobile": "Phone",
+    "customize.frame": "Unsaved appearance preview",
+    "customize.draft": "Previewing unsaved changes",
+    "customize.current": "Previewing current template",
+    "customize.failed": "Appearance preview unavailable",
+    "customize.transparent": "Transparent",
+    "customize.fontName": "Font family",
+    "customize.fontSize": "Font size",
+    "customize.bold": "Bold",
+    "customize.customCss": "Additional CSS",
+    "customize.cssHelp": "Additional CSS is saved in a separate block inside b:skin.",
+    "customize.bgUrl": "Background image URL",
+    "customize.bgRepeat": "Background repeat",
+    "customize.repeat": "Repeat",
+    "customize.noRepeat": "No repeat",
+    "customize.repeatX": "Repeat horizontally",
+    "customize.repeatY": "Repeat vertically"
   }
 }

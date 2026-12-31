@@ -31,3 +31,19 @@ test('undo saved theme variables preserves existing XML entities and safe author
  for(const v of ['hsl(180 80% 50%)','rgb(12 34 56 / 40%)','var(--accent)'])assert.equal(inspectTheme(changeTheme(source,start.revision,{accent:v}).xml).variables[0].value,v);
  for(const v of ['#12345','red; color:blue','url(https://example.invalid/x)','var(--x); color: red'])assert.throws(()=>changeTheme(source,start.revision,{accent:v}),/Invalid color/);
 });
+
+test('authored grouping distinguishes repeated titles and respects hideEditor metadata',()=>{
+ const source='<b:skin><![CDATA[/* <Group description="One"><Variable name="first" type="length" min="1px" max="3px" value="2px"/></Group><Group description="One"><Variable name="second" type="color" value="#123"/></Group><Group description="Internal" hideEditor="true"><Variable name="third" value="x"/></Group><Variable name="fourth" hideEditor="true" value="y"/> */]]></b:skin>';
+ const report=inspectTheme(source),[a,b,c,d]=report.variables;
+ assert.equal(a.group,b.group);assert.notEqual(a.groupKey,b.groupKey);
+ assert.deepEqual([a.min,a.max,a.value],['1px','3px','2px']);
+ assert.equal(c.editorHidden,true);assert.equal(d.editorHidden,true);assert.equal(a.editorHidden,false);
+});
+
+test('additional CSS uses a separate reversible block, preserves the original XML and rejects markup termination',()=>{
+ const start=inspectTheme(xml);assert.equal(start.additionalCssAvailable,true);assert.equal(start.additionalCss,'');
+ const custom='body { outline: 1px solid red; }\n@media(max-width: 500px){body{padding:4px}}';
+ const next=changeTheme(xml,start.revision,{},custom);assert.equal(inspectTheme(next.xml).additionalCss,custom);assert.match(renderTemplate(next.xml,{}),/outline: 1px solid red/);
+ const reverted=changeTheme(next.xml,next.revision,{},'');assert.equal(reverted.xml,xml);
+ assert.throws(()=>changeTheme(xml,start.revision,{},'</style><script>bad()</script>'),/Invalid additional CSS/);
+});

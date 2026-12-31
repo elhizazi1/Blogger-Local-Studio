@@ -20,3 +20,10 @@ test('same-revision save preserves history and canonical entity values; external
 test('history is bounded and switching templates clears state even for identically named variable keys',()=>{
  const h=new History(3);h.reset([['a','0']]);for(let i=1;i<8;i++)h.record('a',String(i));assert.equal(h.undoCount,3);h.undo();h.reset([['a','other-template']]);assert.equal(h.undoCount,0);assert.equal(h.redoCount,0);assert.equal(h.get('a'),'other-template');assert.equal(h.record('unknown','x'),false);
 });
+test('group defaults undo and redo as one transaction across a save',()=>{
+ const h=new History();h.reset([['a','12px'],['b','#eee']]);
+ assert.equal(h.recordBatch([['a','24px'],['b','#abc']]),true);assert.equal(h.undoCount,1);
+ assert.equal(h.reconcileSaved([['a','24px'],['b','#abc']]),true);
+ assert.deepEqual(Array.from(h.undo().changes, x=>[x.key,x.value]),[['a','12px'],['b','#eee']]);
+ assert.deepEqual(Array.from(h.redo().changes, x=>[x.key,x.value]),[['a','24px'],['b','#abc']]);
+});

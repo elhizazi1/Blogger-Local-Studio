@@ -133,3 +133,11 @@ test('layout-only direction honors explicit authored root geometry without chang
   const explicit=renderLayoutCanvas(xml.replace('text-align:left!important','direction:rtl;text-align:left'),{direction:'ltr'});
   assert.match(explicit,/<html lang="en" dir="rtl"/);
 });
+
+test('side-by-side card gutters preserve authored column geometry and leave stacked cards alone',()=>{
+  const xml='<html><head><b:template-skin><![CDATA[body#layout .two .widget{float:left;width:50%}]]></b:template-skin></head><body><b:section id="s" class="two"><b:widget id="Text1" type="Text"/><b:widget id="Text2" type="Text"/></b:section></body></html>';
+  const html=renderLayoutCanvas(xml,{bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}});
+  assert.match(html,/list.toggleAttribute\('data-bls-side-by-side',adjacent\)/);
+  assert.match(html,/body#layout \.two \.widget\{float:left;width:50%\}/);
+  assert.match(html,/\[data-bls-side-by-side\]>\.widget\.bls-widget\{border-inline-width:8px!important;border-radius:14px \/ 8px!important\}/);
+});

@@ -1,6 +1,13 @@
 import { revisionOf } from './layout.js';
 const skinRe = /<b:skin\b[^>]*>([\s\S]*?)<\/b:skin\s*>/gi;
 const variableRe = /<(?:b:)?Variable\b([^>]*?)(?:\/>|>(?:[\s\S]*?<\/(?:b:)?Variable\s*>)?)/gi;
+const cssStart='/* BLS additional CSS start */',cssEnd='/* BLS additional CSS end */';
+function managedCss(content){
+  const start=content.indexOf(cssStart),end=content.indexOf(cssEnd);
+  if(start<0&&end<0)return {value:'',start:-1,end:-1};
+  if(start<0||end<start||content.indexOf(cssStart,start+cssStart.length)>=0||content.indexOf(cssEnd,end+cssEnd.length)>=0)return null;
+  return {value:content.slice(start+cssStart.length,end).replace(/^\r?\n/,'').replace(/\r?\n$/,''),start:start>0&&content[start-1]==='\n'?start-1:start,end:end+cssEnd.length+(content[end+cssEnd.length]==='\n'?1:0)};
+}
 const attrRe = /([\w.-]+)\s*=\s*(["'])([\s\S]*?)\2/g;
 function attributes(s) { return Object.fromEntries([...s.matchAll(attrRe)].map(m => [m[1], m[3]])); }
 export function inspectTheme(xml) {
@@ -8,19 +15,22 @@ export function inspectTheme(xml) {
   if (!skins.length) return { revision: revisionOf(xml), variables: [], groups: [], error: 'No b:skin found' };
   const groups = [];
   const variables = [];
-  for (const skin of skins) {
+  for (const [skinIndex, skin] of skins.entries()) {
     const content = skin[1];
     groups.push(...[...content.matchAll(/<(?:b:)?Group\b([^>]*?)>/gi)].map(m => attributes(m[1])));
     const groupRanges = [...content.matchAll(/<(?:b:)?Group\b([^>]*?)>([\s\S]*?)<\/(?:b:)?Group\s*>/gi)]
-      .map(m => ({ start: m.index, end: m.index + m[0].length, name: attributes(m[1]).description || attributes(m[1]).selector || attributes(m[1]).name || 'Group' }));
+      .map((m,i) => ({ start: m.index, end: m.index + m[0].length, key: skinIndex + ':' + i, name: attributes(m[1]).description || attributes(m[1]).selector || attributes(m[1]).name || 'Group', hidden: /^true$/i.test(attributes(m[1]).hideEditor || '') }));
     for (const m of content.matchAll(new RegExp(variableRe.source, 'gi'))) {
       const group = groupRanges.find(g => m.index >= g.start && m.index < g.end);
-      variables.push({ ...attributes(m[1]), group: group?.name || 'General' });
+      const attrs=attributes(m[1]);
+      variables.push({ ...attrs, group: group?.name || 'General', groupKey: group?.key || 'general', editorHidden: !!group?.hidden || /^true$/i.test(attrs.hideEditor || '') });
     }
   }
-  return { revision: revisionOf(xml), variables, groups };
+  const css=managedCss(skins[0][1]);
+  const additionalCssAvailable=!!css&&/<!\[CDATA\[[\s\S]*\]\]>\s*$/.test(skins[0][1]);
+  return { revision: revisionOf(xml), variables, groups, additionalCssAvailable, additionalCss:additionalCssAvailable?css.value:'' };
 }
-export function changeTheme(xml, revision, changes) {
+export function changeTheme(xml, revision, changes, additionalCss) {
   if (revisionOf(xml) !== revision) throw new Error('Template changed; reload customization first');
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new Error('Invalid changes');
   const skins = [...xml.matchAll(new RegExp(skinRe.source, 'gi'))];
@@ -30,7 +40,7 @@ export function changeTheme(xml, revision, changes) {
     if (!known.has(name) || typeof value !== 'string' || value.length > 512 || /[<>"\r\n]/.test(value)) throw new Error('Invalid variable: ' + name);
   }
   let count = 0;
-  const updated = xml.replace(new RegExp(skinRe.source, 'gi'), (skinFull, skinBody) => {
+  let updated = xml.replace(new RegExp(skinRe.source, 'gi'), (skinFull, skinBody) => {
     const nextSkin = skinBody.replace(new RegExp(variableRe.source, 'gi'), (full, raw) => {
       const attrs = attributes(raw);
       if (!Object.hasOwn(changes, attrs.name)) return full;
@@ -49,5 +59,18 @@ export function changeTheme(xml, revision, changes) {
     return skinFull.replace(skinBody, nextSkin);
   });
   if (count < Object.keys(changes).length) throw new Error('Variable update incomplete');
+  if (additionalCss!==undefined){
+    const info=inspectTheme(updated);
+    if(!info.additionalCssAvailable||typeof additionalCss!=='string'||additionalCss.length>64000||/\]\]>|<\/\s*(?:style|b:skin)\b|<\/?(?:b:)?(?:Variable|Group)\b|\/\* BLS additional CSS (?:start|end) \*\//i.test(additionalCss))throw new Error('Invalid additional CSS');
+    if(additionalCss!==info.additionalCss){
+      updated=updated.replace(new RegExp(skinRe.source,'i'),(full,body)=>{
+        const managed=managedCss(body);
+        if(managed.start>=0)body=body.slice(0,managed.start)+body.slice(managed.end);
+        if(additionalCss)body=body.replace(/\]\]>\s*$/,(tail)=>'\n'+cssStart+'\n'+additionalCss+'\n'+cssEnd+'\n'+tail);
+        return full.replace(/^(<b:skin\b[^>]*>)[\s\S]*?(<\/b:skin\s*>)$/i,(_,head,foot)=>head+body+foot);
+      });
+    }
+  }
+
   return { xml: updated, revision: revisionOf(updated) };
 }

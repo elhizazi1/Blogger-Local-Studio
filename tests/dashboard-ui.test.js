@@ -38,5 +38,5 @@ test('theme customization uses the staged Studio color dialog instead of a nativ
   assert.doesNotMatch(html, /input\.type\s*=\s*['"]color['"]/);
   assert.match(html, /colorDialog\.showModal\(\)/);
   assert.match(html, /colorTarget\.input\.value=value/);
-  assert.match(html, /api\('theme','PUT',\{revision:customizeRevision,changes\}\)/);
+  assert.match(html, /api\('theme','PUT',\{revision:customizeRevision,changes,\.\.\.customizeCssChange\(\)\}\)/);
 });

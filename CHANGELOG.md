@@ -48,3 +48,5 @@ Known limitations: the local engine cannot reproduce all proprietary Blogger-hos
 - Add data-only community language packs with complete translation template, strict key/placeholder validation, immediate RTL/LTR switching, export, and removal.
 - Use the same offline brand favicon and touch icon in the Studio, welcome page, and public website without changing preview theme icons.
 - Add local, dependency-free syntax highlighting for XML and explicit CSS/JavaScript regions, with a toggle, native text editing, a buffered viewport color window for large templates, and a clearly indicated plain-text fallback for exceptionally large or incompatible layouts.
+
+- Build the appearance editor from authored variable groups and metadata; preview unsaved values in an isolated iframe, support group resets, ranged values, font/background controls and independent additional CSS for compatible skins. Legacy theme-specific structural layout presets are not inferred.
