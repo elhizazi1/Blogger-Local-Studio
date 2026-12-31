@@ -1950,11 +1950,11 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     closePlugin();
     currentPlugin={id:p.id,digest:p.digest};
     const frame=el('iframe',{id:'plugin-sandbox-frame',class:'tools-plugin-frame',title:pluginTitle(p),sandbox:'allow-scripts',referrerpolicy:'no-referrer'});
-    const lang=document.documentElement.lang==='ar'?'ar':'en';
+    const lang=window.StudioI18n?.language||document.documentElement.lang||'en';
     const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
     const loading=el('div',{class:'plugin-run-loading',role:'status'},[el('span',{class:'blogger-spinner','aria-hidden':'true'}),el('span',{text:'جارٍ تشغيل الإضافة…'})]);
     frame.addEventListener('load',()=>{loading.hidden=true;});
-    frame.src='/__studio/api/plugins/'+encodeURIComponent(p.id)+'/frame?lang='+lang+'&theme='+(dark?'dark':'light');
+    frame.src='/__studio/api/plugins/'+encodeURIComponent(p.id)+'/frame?lang='+encodeURIComponent(lang)+'&theme='+(dark?'dark':'light');
     const resize=event=>{
       if(event.source!==frame.contentWindow||event.origin!=='null'||event.data?.type!=='bls-plugin-height'||!Number.isFinite(event.data.height))return;
       frame.style.height=Math.min(680,Math.max(160,Math.ceil(event.data.height)+4))+'px';

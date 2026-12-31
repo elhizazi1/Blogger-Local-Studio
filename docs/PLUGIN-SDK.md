@@ -30,7 +30,7 @@ export async function mount(root, sdk) {
 }
 ```
 
-Use standard browser DOM APIs inside the supplied root; render text with `textContent` rather than injecting untrusted HTML. The iframe has light/dark design tokens and localized direction. The SDK version is `sdk.version`. Calls return snapshots for the current launch, not live subscriptions.
+Use standard browser DOM APIs inside the supplied root; render text with `textContent` rather than injecting untrusted HTML. The iframe has light/dark design tokens and uses the selected installed language code and text direction when launched. Plugin authors are responsible for their own content translations. The SDK version is `sdk.version`. Calls return snapshots for the current launch, not live subscriptions.
 
 ### Choose a Studio icon
 

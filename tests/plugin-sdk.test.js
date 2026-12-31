@@ -21,6 +21,7 @@ async function fixture(run){
   try{
     await seedProject(source,root);
     await cp(join(source,'examples/plugins'),join(root,'examples/plugins'),{recursive:true});
+    await cp(join(source,'locales'),join(root,'locales'),{recursive:true});
     studio=await startServer({root,port:0,offline:true,warmAssets:false});
     const base='http://127.0.0.1:'+studio.server.address().port+'/__studio/api/';
     const call=(path,method='GET',body,headers={})=>fetch(base+path,{method,headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -303,4 +304,22 @@ test('warm archive descriptors invalidate same-sized replacements, invalid ZIPs 
   assert.deepEqual(await snap(),invalid);
   await writeFile(file,old);
   assert.equal((await snap()).archives[0].sha256,a.sha256);
+}));
+
+test('plugin frames inherit the selected installed language-pack metadata, not untrusted URL attributes',()=>fixture(async(root,call)=>{
+  const english=JSON.parse(await readFile(join(source,'locales/en.json'),'utf8'));
+  const pack={format:'bls-language-pack-v1',meta:{code:'zz',name:'Test locale',nativeName:'Test',dir:'rtl'},strings:english.strings};
+  assert.equal((await call('language-packs/install','POST',{pack,confirmed:true})).status,200);
+  const installed=await call('plugins/import','POST',packageInput());
+  assert.equal(installed.status,201);const {plugin:p}=await installed.json();
+  assert.equal((await call('plugins/'+p.id+'/state','PUT',{enabled:true,digest:p.digest,permissions:p.permissions})).status,200);
+  for(const [lang,expected] of [['ar','<html lang="ar" dir="rtl">'],['en','<html lang="en" dir="ltr">'],['zz','<html lang="zz" dir="rtl">'],['zz" onload="alert(1)','<html lang="en" dir="ltr">']]){
+    const frame=await call('plugins/'+p.id+'/frame?lang='+encodeURIComponent(lang));
+    assert.equal(frame.status,200);
+    assert.ok((await frame.text()).includes(expected));
+    assert.match(frame.headers.get('content-security-policy'),/sandbox allow-scripts/);
+    assert.doesNotMatch(frame.headers.get('content-security-policy'),/allow-same-origin/);
+  }
+  assert.equal((await call('language-packs/remove','POST',{code:'zz',confirmed:true})).status,200);
+  assert.match(await (await call('plugins/'+p.id+'/frame?lang=zz')).text(),/<html lang="en" dir="ltr">/);
 }));

@@ -164,12 +164,16 @@ export async function launchPlugin(root,id){
   if(!enabled(Object.hasOwn(records,id)?records[id]:null,local))throw error('Plugin must be enabled with current permissions',403);
   return local;
 }
-export function pluginFrame(local,context,{dark=false,lang='en'}={}){
+export function pluginFrame(local,context,{dark=false,lang='en',dir=lang==='ar'?'rtl':'ltr'}={}){
+  // Locale metadata must be safe even for direct function callers. Use the
+  // installed pack's real language and direction, not a binary ar/en choice.
+  const language=typeof lang==='string'&&/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(lang)?lang:'en';
+  const direction=dir==='rtl'?'rtl':'ltr';
   const nonce=randomUUID().replaceAll('-','');
   const payload=Buffer.from(JSON.stringify({code:local.code,context,name:local.manifest.name}),'utf8').toString('base64');
   return {
     csp:"default-src 'none'; script-src 'nonce-"+nonce+"' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; sandbox allow-scripts",
-    html:`<!doctype html><html lang="${lang==='ar'?'ar':'en'}" dir="${lang==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+    html:`<!doctype html><html lang="${language}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 :root{color-scheme:${dark?'dark':'light'};--accent:#299e94;--fg:${dark?'#eee':'#21262d'};--surface:${dark?'#242424':'#fff'};--line:${dark?'#494949':'#ddd'}}*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--surface);color:var(--fg);font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--surface)}button{cursor:pointer}button:focus-visible{outline:2px solid var(--accent)}pre{white-space:pre-wrap}#plugin-error{color:#d14;white-space:pre-wrap}
 </style></head><body><div id="plugin-root"></div><p id="plugin-error" role="status"></p><script type="module" nonce="${nonce}">
 const bytes=Uint8Array.from(atob('${payload}'),c=>c.charCodeAt(0));

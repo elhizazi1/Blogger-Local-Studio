@@ -1155,7 +1155,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
               const db=await readDatabase();
               context['blog.summary']={title:String(db.blog?.title??''),language:String(db.blog?.language??''),posts:(db.posts??[]).length,pages:(db.pages??[]).length,comments:(db.comments??[]).length};
             }
-            const frame=pluginFrame(plugin,context,{dark:url.searchParams.get('theme')==='dark',lang:url.searchParams.get('lang')==='ar'?'ar':'en'});
+            const requestedLanguage=url.searchParams.get('lang')||'en';
+            const locale=requestedLanguage==='ar'||requestedLanguage==='en'
+              ?{meta:{code:requestedLanguage,dir:requestedLanguage==='ar'?'rtl':'ltr'}}
+              :await languagePacks.locale(requestedLanguage).catch(()=>null);
+            const frame=pluginFrame(plugin,context,{dark:url.searchParams.get('theme')==='dark',lang:locale?.meta?.code||'en',dir:locale?.meta?.dir==='rtl'?'rtl':'ltr'});
             response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':frame.csp,'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()'});
             response.end(frame.html);return;
           }
