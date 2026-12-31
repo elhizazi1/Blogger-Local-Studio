@@ -22,3 +22,12 @@ test('staged color editor emits engine-compatible transparent and alpha colors',
  assert.throws(()=>changeTheme(xml,inspectTheme(xml).revision,{'accent.color':'red; color:blue'}),/Invalid color/);
  assert.throws(()=>changeTheme(xml,inspectTheme(xml).revision,{'accent.color':'url(evil)'}),/Invalid color/);
 });
+test('undo saved theme variables preserves existing XML entities and safe authored color expressions',()=>{
+ const source='<html><head><b:skin><![CDATA[/* <Variable name="accent" type="color" value="$(base.color)"/><Variable name="font" type="font" value="&apos;Noto Sans&apos; &amp; Arial"/> */]]></b:skin></head></html>';
+ const start=inspectTheme(source),first=changeTheme(source,start.revision,{accent:'#123456',font:"'Roboto' & Sans"});
+ const next=changeTheme(first.xml,first.revision,{accent:start.variables[0].value,font:start.variables[1].value});
+ assert.equal(next.xml,source);assert.ok(!next.xml.includes('&amp;apos;'));
+ const escapedMarkup=changeTheme(source,start.revision,{font:'&lt;/style&gt;'});assert.match(escapedMarkup.xml,/&amp;lt;\/style&amp;gt;/);
+ for(const v of ['hsl(180 80% 50%)','rgb(12 34 56 / 40%)','var(--accent)'])assert.equal(inspectTheme(changeTheme(source,start.revision,{accent:v}).xml).variables[0].value,v);
+ for(const v of ['#12345','red; color:blue','url(https://example.invalid/x)','var(--x); color: red'])assert.throws(()=>changeTheme(source,start.revision,{accent:v}),/Invalid color/);
+});

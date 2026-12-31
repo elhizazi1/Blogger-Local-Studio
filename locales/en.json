@@ -1159,6 +1159,18 @@
     "colorPicker.invalid": "Enter a valid color supported by the template.",
     "colorPicker.original": "The original value is not a fixed color. Cancel to keep it or replace it with a valid color.",
     "colorPicker.apply": "Apply color",
-    "apiError.routeUnavailable": "Studio API route is unavailable ({0}). Stop the current server, start Studio from the matching release folder, then reload the page."
+    "apiError.routeUnavailable": "Studio API route is unavailable ({0}). Stop the current server, start Studio from the matching release folder, then reload the page.",
+    "themeHistory.group": "Appearance edit history",
+    "themeHistory.undo": "Undo",
+    "themeHistory.redo": "Redo",
+    "themeHistory.dirty": "Unsaved changes.",
+    "themeHistory.clean": "No unsaved changes.",
+    "themeHistory.help": "Undo and redo in the current session; save appearance to apply changes to the template.",
+    "apiError.themeRevision": "Template changed; reload customization first",
+    "apiError.themeColor": "Invalid color",
+    "apiError.themeChanges": "Invalid changes",
+    "apiError.themeVariable": "Invalid variable:",
+    "apiError.themeNoSkin": "No b:skin found",
+    "apiError.themeIncomplete": "Variable update incomplete"
   }
 }

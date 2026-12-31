@@ -42,6 +42,7 @@
 
 Known limitations: the local engine cannot reproduce all proprietary Blogger-hosted features. Google OAuth integration requires an online connection and access permitted by the app’s Google OAuth audience settings.
 
+- Add bounded appearance undo/redo history, including steps across explicit saves within the active session. Preserve revision checks and reset history when reloading or switching templates. Keep floating notifications above visible sticky action buttons.
 - Replace the native appearance color picker with a local hue wheel, exact CSS color input, opacity and explicit Apply/Cancel.
 - Load language pack management only when its Settings panel is opened; show localized, contextual API compatibility errors without account identifiers or query details.
 - Add data-only community language packs with complete translation template, strict key/placeholder validation, immediate RTL/LTR switching, export, and removal.

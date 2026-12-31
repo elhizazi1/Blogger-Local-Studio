@@ -1159,6 +1159,18 @@
     "colorPicker.invalid": "أدخل لوناً صحيحاً يدعمه القالب.",
     "colorPicker.original": "هذه القيمة الأصلية لا تمثل لوناً ثابتاً. يمكن إبقاؤها بالإلغاء أو استبدالها بلون صالح.",
     "colorPicker.apply": "تطبيق اللون",
-    "apiError.routeUnavailable": "مسار API في Studio غير متاح ({0}). أوقف الخادم الحالي، وشغّل Studio من مجلد الإصدار المطابق، ثم أعد تحميل الصفحة."
+    "apiError.routeUnavailable": "مسار API في Studio غير متاح ({0}). أوقف الخادم الحالي، وشغّل Studio من مجلد الإصدار المطابق، ثم أعد تحميل الصفحة.",
+    "themeHistory.group": "سجل تعديلات المظهر",
+    "themeHistory.undo": "تراجع خطوة",
+    "themeHistory.redo": "تقدم خطوة",
+    "themeHistory.dirty": "تعديلات غير محفوظة.",
+    "themeHistory.clean": "لا توجد تغييرات غير محفوظة.",
+    "themeHistory.help": "التراجع والتقدم داخل الجلسة الحالية؛ احفظ المظهر لتطبيق التغييرات على القالب.",
+    "apiError.themeRevision": "تغير القالب؛ أعد تحميل التخصيص أولاً.",
+    "apiError.themeColor": "قيمة اللون غير صالحة.",
+    "apiError.themeChanges": "تعديلات المظهر غير صالحة.",
+    "apiError.themeVariable": "متغير مظهر غير صالح:",
+    "apiError.themeNoSkin": "لم يُعثر على b:skin.",
+    "apiError.themeIncomplete": "لم يكتمل تحديث متغيرات المظهر."
   }
 }

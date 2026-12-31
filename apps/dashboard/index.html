@@ -1,5 +1,47 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#fffdfc"><title>Blogger Local Studio | Context Inspector</title><link rel="icon" href="/__studio/brand/favicon.ico" sizes="any"><link rel="icon" href="/__studio/brand/oauth-logo.png" type="image/png" sizes="120x120"><link rel="icon" href="/__studio/brand/logo.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="/__studio/brand/apple-touch-icon.png" sizes="180x180">
 <script src="/__studio/i18n.js" data-hide-until-ready></script>
+<script id="studio-theme-history">
+/* Local, bounded appearance edit history. No network calls or XML writes. */
+(function (global) {
+  'use strict';
+  // The editor uses the same encoded attribute representation as the XML
+  // inspector. Preserve already encoded entities instead of escaping them twice.
+  const canonical = value => String(value).replace(/&(?!(?:amp|apos|quot|#(?:34|38|39)|#x(?:22|26|27));)/gi,'&amp;').replace(/'/g,'&apos;');
+  class StudioThemeHistory {
+    constructor(limit=100) { this.limit=Math.max(1,Math.min(500,Number(limit)||100));this.reset([]); }
+    reset(entries) { this.values=new Map(entries);this.past=[];this.future=[]; }
+    get undoCount(){return this.past.length;}
+    get redoCount(){return this.future.length;}
+    get(key){return this.values.get(key);}
+    record(key,value,group=null){
+      if(!this.values.has(key)||typeof value!=='string')return false;
+      const before=this.values.get(key);if(before===value)return false;
+      const last=this.past.at(-1);this.future=[];
+      if(group!==null&&last?.group===group&&last.key===key&&last.after===before){
+        last.after=value;if(last.before===value)this.past.pop();
+      }else{
+        this.past.push({key,before,after:value,group});if(this.past.length>this.limit)this.past.shift();
+      }
+      this.values.set(key,value);return true;
+    }
+    undo(){const entry=this.past.pop();if(!entry)return null;this.future.push({...entry,group:null});this.values.set(entry.key,entry.before);return {key:entry.key,value:entry.before};}
+    redo(){const entry=this.future.pop();if(!entry)return null;this.past.push({...entry,group:null});this.values.set(entry.key,entry.after);return {key:entry.key,value:entry.after};}
+    // A successful Save returns the saved revision; only same-revision values
+    // can rebase this history. If the engine returned differently structured or
+    // unexpected data, reset rather than apply edits to the wrong variable.
+    reconcileSaved(entries){
+      const next=new Map(entries);
+      if(next.size!==this.values.size||[...next].some(([k,v])=>!this.values.has(k)||(v!==this.values.get(k)&&v!==canonical(this.values.get(k))))){this.reset(entries);return false;}
+      for(const [key,value] of next){
+        const previous=this.values.get(key);if(previous===value)continue;
+        for(const entry of [...this.past,...this.future])if(entry.key===key){if(entry.before===previous)entry.before=value;if(entry.after===previous)entry.after=value;}
+      }
+      this.values=next;return true;
+    }
+  }
+  global.StudioThemeHistory=StudioThemeHistory;
+})(globalThis);
+</script>
 <script>try{var t=localStorage.getItem('bls-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* ───────── Design tokens (v10 Warm Ember & Espresso) ───────── */
@@ -104,6 +146,7 @@ h2 .ic{width:34px;height:34px;padding:7px;color:var(--accent);border-radius:11px
   .tabs .mobile-more{display:flex}
   .tabs .mobile-more[aria-expanded=true]{background:rgba(255,255,255,.14);color:#fff}
 }
+.theme-history-help{font-size:12px;margin-block:0 8px}.theme-history-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px;min-width:0}.theme-history-btn{display:inline-flex;gap:5px;align-items:center;min-height:36px;padding:6px 9px;font-size:12px}.theme-history-btn .ic{width:16px;height:16px}.theme-history-count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);min-width:16px;border-radius:4px;padding:1px 4px;background:var(--surface-2);text-align:center}.theme-history-state{color:var(--muted);font-size:11px;margin-inline-start:auto;overflow-wrap:anywhere}.theme-history-state[data-dirty=true]{color:var(--accent-strong);font-weight:600}@media(max-width:360px){.theme-history-state{flex-basis:100%;margin-inline-start:0}}
 .theme-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
 .theme-tools input{flex:1;min-width:170px;min-height:42px}
 .theme-group{grid-column:1/-1;margin:16px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13px;font-weight:750;color:var(--accent-strong)}
@@ -1280,7 +1323,7 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 }
 
 /* Floating, stackable Studio notices. Position follows the real mobile navigation height. */
-.studio-toasts{position:fixed;z-index:90;inset-inline-end:max(18px,env(safe-area-inset-right));inset-block-end:max(18px,env(safe-area-inset-bottom));inline-size:min(400px,calc(100% - 36px));display:flex;flex-direction:column;align-items:stretch;gap:8px;max-block-size:min(60vh,500px);max-block-size:min(60dvh,500px);overflow:auto;pointer-events:none;scrollbar-width:thin}
+.studio-toasts{position:fixed;z-index:90;inset-inline-end:max(18px,env(safe-area-inset-right));inset-block-end:max(18px,env(safe-area-inset-bottom),var(--studio-toast-action-offset,0px));inline-size:min(400px,calc(100% - 36px));display:flex;flex-direction:column;align-items:stretch;gap:8px;max-block-size:min(60vh,500px);max-block-size:min(60dvh,500px);overflow:auto;pointer-events:none;scrollbar-width:thin}
 .studio-toasts:empty{display:none}
 .studio-toast{--toast-color:var(--accent-strong);--toast-soft:var(--accent-soft);position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:10px;padding:10px 9px 11px 12px;padding-inline:12px 9px;min-block-size:56px;flex:none;pointer-events:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line-strong);border-inline-start:3px solid var(--toast-color);border-radius:8px;box-shadow:0 7px 24px -12px color-mix(in srgb,var(--fg) 45%,transparent);animation:studio-toast-in .24s cubic-bezier(.2,.8,.2,1) both;overflow:hidden}
 .studio-toast[data-tone=ok]{--toast-color:var(--ok);--toast-soft:var(--ok-soft)}
@@ -1300,7 +1343,7 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 @keyframes studio-toast-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes studio-toast-spin{to{transform:rotate(360deg)}}
 @media(max-width:720px){
-  .studio-toasts{inset-inline-start:max(12px,env(safe-area-inset-left));inset-inline-end:max(12px,env(safe-area-inset-right));inline-size:auto;max-inline-size:460px;margin-inline:auto;inset-block-end:calc(var(--studio-toast-nav-offset,var(--nav-h)) + 10px);max-block-size:min(48dvh,400px)}
+  .studio-toasts{inset-inline-start:max(12px,env(safe-area-inset-left));inset-inline-end:max(12px,env(safe-area-inset-right));inline-size:auto;max-inline-size:460px;margin-inline:auto;inset-block-end:max(calc(var(--studio-toast-nav-offset,var(--nav-h)) + 10px),var(--studio-toast-action-offset,0px));max-block-size:min(48dvh,400px)}
   .studio-toast{grid-template-columns:30px minmax(0,1fr) 36px;gap:8px;padding:8px;padding-inline:10px 5px;min-block-size:56px}
   .studio-toast-icon{inline-size:30px;block-size:30px}
   .studio-toast-close{inline-size:36px;block-size:36px}
@@ -1466,6 +1509,12 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-adjust"/></svg>تخصيص المظهر — Theme Designer</h2><div id="customize-status" role="status"></div></div>
 <p class="lead">إعدادات المظهر من متغيرات b:skin، مستقلة تمامًا عن تخطيط الأدوات. تُحفظ القيم في XML مع نسخة احتياطية.</p>
 <div class="theme-tools"><input id="customize-search" type="search" placeholder="ابحث عن لون أو خط أو متغير…" aria-label="البحث في إعدادات المظهر"><span id="customize-count" role="status"></span></div>
+<p class="lead theme-history-help">التراجع والتقدم داخل الجلسة الحالية؛ احفظ المظهر لتطبيق التغييرات على القالب.</p>
+<div class="theme-history-tools" role="group" aria-label="سجل تعديلات المظهر">
+<button id="customize-undo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10 4 5l5-5M4 5h9a7 7 0 0 1 0 14" transform="translate(1 2)"/></svg><span>تراجع خطوة</span><span id="customize-undo-count" data-no-i18n="" class="theme-history-count">0</span></button>
+<button id="customize-redo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 10 5-5-5-5m5 5h-9a7 7 0 0 0 0 14" transform="translate(-1 2)"/></svg><span>تقدم خطوة</span><span id="customize-redo-count" data-no-i18n="" class="theme-history-count">0</span></button>
+<span id="customize-history-state" role="status" class="theme-history-state">لا توجد تغييرات غير محفوظة.</span>
+</div>
 <div id="customize-fields" class="grid"></div>
 <div class="actionbar sticky two-col"><button id="customize-reload" class="btn" type="button">إعادة تحميل</button><button id="customize-save" class="btn primary" type="button">حفظ المظهر</button></div>
 </section>
@@ -1670,11 +1719,17 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
   const syncBottom=()=>{
     if(mq.matches&&nav)stack.style.setProperty('--studio-toast-nav-offset',Math.ceil(nav.getBoundingClientRect().height)+'px');
     else stack.style.removeProperty('--studio-toast-nav-offset');
+    // A visible sticky action bar must stay tappable, including when a revision
+    // conflict tells the user to reload. Raise notices above it, not over it.
+    const bar=document.querySelector('.panel.active .actionbar.sticky');const rect=bar?.getBoundingClientRect();
+    if(rect&&rect.height&&rect.top>=innerHeight*.45&&rect.top<innerHeight&&rect.bottom>0){stack.style.setProperty('--studio-toast-action-offset',Math.ceil(innerHeight-rect.top+8)+'px');}
+    else stack.style.removeProperty('--studio-toast-action-offset');
   };
   if(nav&&typeof ResizeObserver!=='undefined')new ResizeObserver(syncBottom).observe(nav);
+  let toastScrollFrame=0;addEventListener('scroll',()=>{if(toastScrollFrame)return;toastScrollFrame=requestAnimationFrame(()=>{toastScrollFrame=0;syncBottom();});},{passive:true});
   addEventListener('resize',syncBottom);mq.addEventListener?.('change',syncBottom);syncBottom();
   function show(message,options={}){
-    const initialTone=normalTone(options.tone);
+    syncBottom();const initialTone=normalTone(options.tone);
     if(initialTone!=='busy'&&options.duration!==0){
       const duplicate=entries.find(x=>x.tone===initialTone&&x.message===String(message)&&!x.closed&&performance.now()-x.created<1100);
       if(duplicate){duplicate.handle.update(message,options);return duplicate.handle;}
@@ -1727,7 +1782,7 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
     state.transient=options.duration!==0;entries.push(state);stack.append(item);update(message,options);
     return handle;
   }
-  window.StudioToast=Object.freeze({show});
+  window.StudioToast=Object.freeze({show,refreshPosition:syncBottom});
 })();
 
 const frame=document.querySelector('#preview'),details=document.querySelector('#details'),status=document.querySelector('#status'),field=document.querySelector('#path'),open=document.querySelector('#open'),stage=document.querySelector('#stage');let current='/',serial=0,loadTimer=0,frameSize=window.matchMedia('(max-width:720px)').matches?'390px':'100%';
@@ -1743,6 +1798,7 @@ function activateTab(tab){
   if(tab==='resources')queueMicrotask(loadResourceInspector);
   if(tab==='tools')queueMicrotask(loadStudioExtras);
   if(tab==='settings')queueMicrotask(()=>loadLanguagePackPanel?.());
+  window.StudioToast?.refreshPosition();
 }
 // Deep links (used by the preview's Studio bar): #preview/<path>  #inspector/<path>  #posts/<id|new>  #settings  #templates  #tools
 function parseHash(){const m=/^#(preview|layout|customize|posts|settings|inspector|templates|feeds|resources|tools)(?:\/(.*))?$/.exec(location.hash);if(!m)return null;let arg='';try{arg=m[2]?decodeURIComponent(m[2]):'';}catch(_){}return{tab:m[1],arg};}
@@ -2216,7 +2272,7 @@ async function refreshGallery(){
 }
 function isCustomizeDirty(){
   return Array.from(document.querySelectorAll('[data-theme-var]')).some(input=>{
-    const previous=customizeVars.find(v=>v.name===input.dataset.themeVar);
+    const previous=customizeVars[Number(input.dataset.themeIndex)];
     return previous&&input.value!==(previous.value??previous.default??'');
   });
 }
@@ -2500,8 +2556,29 @@ addEventListener('resize',fitFrame);syncFrameButtons();fitFrame();
 byId('download-template').addEventListener('click',async()=>{try{const {xml}=await api('template');const url=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download='theme.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status.textContent='تعذر تنزيل القالب: '+e.message;feedback('تعذر تنزيل القالب: '+e.message,'error');}});
 
 // Independent Blogger Theme Designer: b:skin variables, not widget settings.
-let customizeRevision='', customizeVars=[],customizeBusy=false,customizeRequest=0;
+let customizeRevision='', customizeVars=[],customizeBusy=false,customizeLoading=false,customizeRequest=0;
 const customizeFields=byId('customize-fields'), customizeStatus=byId('customize-status');
+const customizeHistory=new StudioThemeHistory(100),customizeInputs=new Map(),customizeEditGroups=new WeakMap();
+const undoButton=byId('customize-undo'),redoButton=byId('customize-redo');
+const customizeKey=(v,i)=>i+':'+v.name;
+const themeEntries=variables=>variables.map((v,i)=>[customizeKey(v,i),v.value??v.default??'']);
+function syncCustomizeHistory(){
+  const frozen=customizeBusy||customizeLoading||templateBusy;
+  undoButton.disabled=frozen||!customizeHistory.undoCount;redoButton.disabled=frozen||!customizeHistory.redoCount;
+  byId('customize-undo-count').textContent=String(customizeHistory.undoCount);byId('customize-redo-count').textContent=String(customizeHistory.redoCount);
+  const dirty=isCustomizeDirty(),state=byId('customize-history-state');state.dataset.dirty=String(dirty);
+  const text=dirty?'تعديلات غير محفوظة.':'لا توجد تغييرات غير محفوظة.';
+  if(window.StudioI18n)StudioI18n.setText(state,text);else state.textContent=text;
+}
+function applyCustomizeHistory(direction){
+  if(customizeBusy||customizeLoading||templateBusy||colorDialog.open)return;
+  const result=customizeHistory[direction]();if(!result)return;
+  const input=customizeInputs.get(result.key);if(!input?.isConnected){customizeHistory.reset(themeEntries(customizeVars));syncCustomizeHistory();return;}
+  input.value=result.value;input.dispatchEvent(new Event('input',{bubbles:true}));syncCustomizeHistory();
+}
+undoButton.addEventListener('click',()=>applyCustomizeHistory('undo'));
+redoButton.addEventListener('click',()=>applyCustomizeHistory('redo'));
+
 // The picker is a staged editor: only Apply mutates the local form and only
 // Save Appearance writes the XML. CSS validation mirrors the server's accepted
 // representation and the browser rejects invalid color names/hex lengths.
@@ -2580,9 +2657,13 @@ function syncColorProposal(){
   byId('color-new-text').textContent=value;
 }
 function proposeWheelColor(){colorText.value=hsvToHex(colorState);syncColorControls();syncColorProposal();}
-function closeStudioColor(){if(colorDialog.open)colorDialog.close();}
+function closeStudioColor(){
+  if(!colorDialog.open)return;
+  const trigger=colorTarget?.trigger;colorTarget=null;colorDialog.close();
+  if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+}
 function openStudioColor(input,trigger,label){
-  if(customizeBusy||templateBusy)return;
+  if(customizeBusy||customizeLoading||templateBusy)return;
   const value=input.value,parsed=parseStudioColor(value);colorTarget={input,trigger};
   byId('color-variable-label').textContent=label;
   byId('color-current-text').textContent=value;setColorSwatch(byId('color-current-swatch'),value);
@@ -2615,7 +2696,8 @@ byId('color-apply').addEventListener('click',()=>{
   colorTarget.input.value=value;colorTarget.input.dispatchEvent(new Event('input',{bubbles:true}));
   closeStudioColor();
 });
-colorDialog.addEventListener('close',()=>{const trigger=colorTarget?.trigger;colorTarget=null;if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});});
+colorDialog.addEventListener('cancel',event=>{event.preventDefault();closeStudioColor();});
+colorDialog.addEventListener('close',()=>{if(!colorDialog.open)colorTarget=null;});
 
 function filterCustomize(){
   const query=byId('customize-search').value.trim().toLocaleLowerCase();let visible=0;
@@ -2630,26 +2712,33 @@ function filterCustomize(){
   byId('customize-count').textContent=visible+' / '+customizeVars.length;
 }
 byId('customize-search').addEventListener('input',filterCustomize);
-function lockCustomize(busy){customizeBusy=busy;byId('customize-save').disabled=busy;byId('customize-reload').disabled=busy;for(const input of customizeFields.querySelectorAll('input,button'))input.disabled=busy;}
-async function loadCustomize(){
-  const serial=++customizeRequest;try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision; customizeVars=result.variables;closeStudioColor();
-    customizeFields.replaceChildren();
+function lockCustomize(busy){customizeBusy=busy;const locked=busy||customizeLoading;byId('customize-save').disabled=locked;byId('customize-reload').disabled=locked;for(const input of customizeFields.querySelectorAll('input,button'))input.disabled=locked;syncCustomizeHistory();}
+async function loadCustomize({savedRevision=null}={}){
+  const serial=++customizeRequest;customizeLoading=true;lockCustomize(customizeBusy);
+  try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision;customizeVars=result.variables;closeStudioColor();
+    const entries=themeEntries(customizeVars);
+    if(savedRevision!==null&&savedRevision===result.revision)customizeHistory.reconcileSaved(entries);else customizeHistory.reset(entries);
+    customizeInputs.clear();customizeFields.replaceChildren();
     if (!customizeVars.length) customizeStatus.textContent='لا توجد متغيرات قابلة للتخصيص في b:skin';
     else customizeStatus.textContent='عدد المتغيرات: '+customizeVars.length;
     // Group names are taken from the template, never from Plus UI-specific rules.
     let previousGroup=null;
-    for(const v of customizeVars){
+    for(const [index,v] of customizeVars.entries()){
       const group=v.group||'عام';
       if(group!==previousGroup){const heading=document.createElement('h3');heading.className='theme-group';heading.textContent=group;customizeFields.append(heading);previousGroup=group;}
       const wrapper=document.createElement('div'), label=document.createElement('label'), input=document.createElement('input');
       wrapper.className='theme-field';wrapper.dataset.search=[v.name,v.description,v.type,group].join(' ').toLocaleLowerCase();
-      label.textContent=v.description||v.name; label.setAttribute('data-no-i18n',''); input.dataset.themeVar=v.name;input.disabled=customizeBusy;
-      input.value=v.value??v.default??'';input.type='text';input.id='theme-var-'+customizeFields.children.length;label.htmlFor=input.id;
+      label.textContent=v.description||v.name; label.setAttribute('data-no-i18n',''); input.dataset.themeVar=v.name;input.dataset.themeIndex=String(index);input.disabled=customizeBusy||customizeLoading;
+      input.value=v.value??v.default??'';input.type='text';input.dir=/^(?:color|font|length|size|number|url|image|background)$/i.test(v.type||'')?'ltr':'auto';input.id='theme-var-'+customizeFields.children.length;label.htmlFor=input.id;
+      const key=customizeKey(v,index);customizeInputs.set(key,input);
+      input.addEventListener('focus',()=>customizeEditGroups.set(input,Symbol('edit')));
+      input.addEventListener('blur',()=>customizeEditGroups.delete(input));
+      input.addEventListener('input',()=>{customizeHistory.record(key,input.value,customizeEditGroups.get(input)??null);syncCustomizeHistory();});
       wrapper.append(label,input);
       if(v.type==='color'){
         input.type='hidden';label.removeAttribute('for');
         const trigger=document.createElement('button'),swatch=document.createElement('span'),paint=document.createElement('span'),value=document.createElement('code');
-        trigger.type='button';trigger.className='theme-color-trigger';trigger.disabled=customizeBusy;
+        trigger.type='button';trigger.className='theme-color-trigger';trigger.disabled=customizeBusy||customizeLoading;
         trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','studio-color-dialog');
         label.id=input.id+'-label';trigger.setAttribute('aria-labelledby',label.id+' '+input.id+'-value');
         swatch.className='color-swatch';swatch.setAttribute('aria-hidden','true');swatch.append(paint);
@@ -2663,15 +2752,15 @@ async function loadCustomize(){
       const hint=document.createElement('small');hint.textContent=v.name+' · '+(v.type||'unknown');wrapper.append(hint);customizeFields.append(wrapper);
     }
     filterCustomize();
-  }catch(e){customizeStatus.textContent='خطأ: '+e.message;}
+  }catch(e){if(serial===customizeRequest){customizeStatus.textContent='خطأ: '+e.message;}}finally{if(serial===customizeRequest){customizeLoading=false;lockCustomize(customizeBusy);}}
 }
-byId('customize-reload').addEventListener('click',async()=>{if(customizeBusy||isCustomizeDirty()&&!confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'))return;lockCustomize(true);try{await loadCustomize();}finally{lockCustomize(false);}});
+byId('customize-reload').addEventListener('click',async()=>{if(customizeBusy||customizeLoading||isCustomizeDirty()&&!confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'))return;lockCustomize(true);try{await loadCustomize();}finally{lockCustomize(false);}});
 byId('customize-save').addEventListener('click',async()=>{
-  if(customizeBusy)return;lockCustomize(true);
-  try{const changes={};for(const input of customizeFields.querySelectorAll('[data-theme-var]')){const original=customizeVars.find(v=>v.name===input.dataset.themeVar);if(input.value!==(original.value??original.default??''))changes[input.dataset.themeVar]=input.value;}
+  if(customizeBusy||customizeLoading)return;lockCustomize(true);
+  try{const changes={};for(const input of customizeFields.querySelectorAll('[data-theme-var]')){const original=customizeVars[Number(input.dataset.themeIndex)];if(input.value!==(original.value??original.default??''))changes[input.dataset.themeVar]=input.value;}
     if(!Object.keys(changes).length){customizeStatus.textContent='لا توجد تغييرات';feedback('لا توجد تغييرات');return;}
-    await api('theme','PUT',{revision:customizeRevision,changes});customizeStatus.textContent='تم حفظ المظهر';feedback('تم حفظ المظهر','ok');await loadCustomize();show(current);
-  }catch(e){customizeStatus.textContent='تعذر الحفظ: '+e.message;feedback('تعذر الحفظ: '+e.message,'error');}finally{lockCustomize(false);}
+    const saved=await api('theme','PUT',{revision:customizeRevision,changes});customizeStatus.textContent='تم حفظ المظهر';feedback('تم حفظ المظهر','ok');await loadCustomize({savedRevision:saved.revision});show(current);
+  }catch(e){const i=window.StudioI18n,reason=i?.error(e.message)||e.message,message=(i?.t('تعذر الحفظ:')||'تعذر الحفظ:')+' '+reason;customizeStatus.textContent=message;feedback(message,'error');}finally{lockCustomize(false);}
 });
 loadCustomize();
 

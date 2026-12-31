@@ -35,8 +35,11 @@ export function changeTheme(xml, revision, changes) {
       const attrs = attributes(raw);
       if (!Object.hasOwn(changes, attrs.name)) return full;
       const value = changes[attrs.name];
-      if (attrs.type === 'color' && !/^(?:#[0-9a-fA-F]{3,8}|rgba?\([\d.,%\s]+\)|transparent|[a-zA-Z]+)$/.test(value)) throw new Error('Invalid color');
-      const escaped = value.replace(/&/g, '&amp;').replace(/'/g, '&apos;');
+      // A saved color can be undone to an authored Blogger reference or legacy
+      // static CSS color. Constrain these forms to a single color, never a style
+      // declaration, URL, function nesting, or injected selector.
+      if (attrs.type === 'color' && !/^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([a-z0-9+.,%/\s-]+\)|[a-z]+|\$\([a-z0-9_.-]+\)|var\(--[a-z0-9_-]+\))$/i.test(value)) throw new Error('Invalid color');
+      const escaped = value.replace(/&(?!(?:amp|apos|quot|#(?:34|38|39)|#x(?:22|26|27));)/gi, '&amp;').replace(/'/g, '&apos;');
       count++;
       if (/\bvalue\s*=/.test(raw)) {
         return full.replace(/(\bvalue\s*=\s*)(["'])([\s\S]*?)\2/, (_, prefix, quote) => prefix + quote + escaped + quote);

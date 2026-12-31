@@ -489,7 +489,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const input = await readBody(request);
           const result = await save(async () => {
             const original = await readFile(template, 'utf8');
-            const next = changeTheme(original, input.revision, input.changes);
+            let next;try{next=changeTheme(original,input?.revision,input?.changes);}catch(error){throw Object.assign(error,{status:error.message==='Template changed; reload customization first'?409:422});}
             if (next.xml === original) return { revision: next.revision };
             const tmp = template + '.' + randomUUID() + '.tmp';
             const tmpBackup = customizeBackup + '.' + randomUUID() + '.tmp';

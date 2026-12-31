@@ -54,7 +54,7 @@ Stop the server with Ctrl+C. If port 4173 is already in use, select another port
 
 - Preview the home, post, static page, search, label, archive and error pages with mobile, tablet and desktop sizes.
 - Switch between a visual Blogger-style layout and the editable widget outline. Expand or collapse sections; move, hide and edit widgets, with revision protection and backups.
-- Customize supported theme variables and inspect resource availability, feed output and rendering context.
+- Customize supported theme variables and inspect resource availability, feed output and rendering context. Undo/redo up to 100 edits in the current appearance session; changes remain staged until Save Appearance. History survives successful saves, but resets on reload or template/project switch.
 - Edit XML with adjustable text size, word wrap, line numbers and line navigation.
 - Check XML compatibility, compare and restore backups, and export the active template.
 - Under Templates, reset to the white default or apply the minimal cleaning template after confirmation. Both preserve blog data and back up the active XML. Download the standalone cleaning XML without applying it; its empty preview is intentional. Blogger may retain hosted widgets when switching themes, so back up your live theme and verify the result on a test blog before using it there.
