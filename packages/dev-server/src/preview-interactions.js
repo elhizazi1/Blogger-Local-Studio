@@ -250,10 +250,9 @@ export function previewInteractions({offline = false} = {}) {
       button.disabled=!enabled;
       button.setAttribute('aria-label',name);
       translatePanel.append(button);choices.push(button);
-      // Not all compatible themes render labels through CSS; ensure the
-      // chosen language is still visible in either contract.
-      const rendered=getComputedStyle(button,'::after').content;
-      if(!rendered||['none','normal','""',"''"].includes(rendered))button.textContent=name;
+      // Our zero-specificity fallback CSS shows the label if a lazy theme
+      // stylesheet has not loaded yet. Authored styles win whenever present;
+      // no duplicate text node appears when the native CSS arrives later.
     }
     const showState = () => {
       if(!translateToggle.checked){clear();return;}
@@ -293,7 +292,7 @@ export function previewInteractions({offline = false} = {}) {
       if(!offline&&navigator.onLine){timer=setTimeout(()=>{timedOut=true;showState();},45000);poll=setInterval(showState,750);}
     };
     const translationStyle = doc.createElement('style');
-    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}.transC>button[data-bls-translation-choice="configured"]{opacity:.55;cursor:not-allowed}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
+    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}:where(.transC>button[data-bls-translation-choice]){display:flex;align-items:center;width:100%;padding:9px 12px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}:where(.transC>button[data-bls-translation-choice])::after{content:attr(aria-label)}.transC>button[data-bls-translation-choice="configured"]{opacity:.55;cursor:not-allowed}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
     doc.head.append(translationStyle);
     translateToggle.addEventListener('change', start);
     window.addEventListener('online',()=>{if(translateToggle.checked)start();});
