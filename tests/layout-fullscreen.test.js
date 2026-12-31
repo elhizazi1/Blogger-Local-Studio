@@ -45,3 +45,11 @@ test('cannot expand a hidden layout tab; scoped CSS leaves its sticky action con
   assert.match(html,/#layout-fullscreen\{width:28px;height:28px;min-width:28px;min-height:28px;/);
   assert.match(html,/html\.layout-expanded \.layout-actions>\.btn\{flex:1 1 auto;min-height:34px;/);
 });
+
+test('pencil dialog is compact without shrinking the add-widget catalog',()=>{
+  assert.match(html,/#layout-add-dialog\[data-mode="edit"\]\{width:min\(380px,calc\(100% - 32px\)\);max-height:min\(78dvh,620px\)\}/);
+  assert.match(html,/#layout-add-dialog\[data-mode="edit"\]\[open\] #layout-add-form\{max-height:min\(78dvh,620px\)\}/);
+  assert.match(html,/addDialog\.dataset\.mode='edit';addDialog\.showModal\(\)/);
+  assert.match(html,/widgetModal\.mode='catalog';widgetModal\.widget=null;addDialog\.dataset\.mode='catalog'/);
+  assert.match(html,/delete addDialog\.dataset\.mode/);
+});

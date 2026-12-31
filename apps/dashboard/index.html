@@ -949,6 +949,10 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 #layout-add-dialog{box-sizing:border-box;width:min(560px,calc(100% - 24px));max-width:none;max-height:min(78dvh,720px);border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--fg);padding:0;margin:auto;overflow:hidden;box-shadow:var(--shadow-float)}
 #layout-add-dialog::backdrop{background:rgba(0,0,0,.5)}
 #layout-add-dialog[open] #layout-add-form{display:flex;flex-direction:column;max-height:min(78dvh,720px);min-height:0;margin:0}
+/* Pencil settings remain a compact centered dialog; the separate add-widget
+   catalog keeps its existing roomier dimensions. */
+#layout-add-dialog[data-mode="edit"]{width:min(460px,calc(100% - 32px));max-height:min(78dvh,620px)}
+#layout-add-dialog[data-mode="edit"][open] #layout-add-form{max-height:min(78dvh,620px)}
 .layout-add-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
 .layout-add-head h3{margin:0;font-size:17px}.layout-add-head .mini{flex:0 0 auto}
 #layout-widget-subtitle{margin:3px 0 0;font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
@@ -973,6 +977,8 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 @media(max-width:480px){
 #layout-add-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 32px)}
 #layout-add-dialog[open] #layout-add-form{max-height:calc(100dvh - 32px)}
+#layout-add-dialog[data-mode="edit"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
+#layout-add-dialog[data-mode="edit"][open] #layout-add-form{max-height:min(78dvh,620px)}
 .layout-add-head,#layout-widget-modal-body{padding:10px 12px}
 .layout-add-head h3{font-size:16px}.layout-add-head .mini{width:29px;height:29px;min-height:29px;padding:0}.layout-add-head .mini .ic{width:16px;height:16px}
 #layout-widget-modal-body{gap:9px}
@@ -2322,12 +2328,12 @@ function modalError(message,tone='warn'){if(addDialog.open){modalStatus.hidden=f
 function closeWidgetDialog(){if(!layoutBusy)addDialog.close();}
 byId('layout-add-close').addEventListener('click',closeWidgetDialog);
 addDialog.addEventListener('cancel',event=>{if(layoutBusy)event.preventDefault();});
-addDialog.addEventListener('close',()=>{if(addDialog.open)return;widgetModal=null;modalBody.replaceChildren();modalFooter.replaceChildren();});
+addDialog.addEventListener('close',()=>{if(addDialog.open)return;widgetModal=null;delete addDialog.dataset.mode;modalBody.replaceChildren();modalFooter.replaceChildren();});
 function setWidgetModalHead(title,subtitle){clearModalStatus();byId('layout-add-heading').textContent=widgetT(title);byId('layout-widget-subtitle').textContent=subtitle;}
 function makeModalButton(text,attrs={},symbol){return h('button',{type:'button',class:'btn',...attrs},symbol&&icon(symbol),h('span',{text}));}
 function drawWidgetCatalog(){
   if(!widgetModal||!widgetEditorModule)return;
-  widgetModal.mode='catalog';widgetModal.widget=null;
+  widgetModal.mode='catalog';widgetModal.widget=null;addDialog.dataset.mode='catalog';
   const section=layout.sections.find(s=>s.id===widgetModal.sectionId);if(!section)return;
   setWidgetModalHead('إضافة أداة',section.name);
   const catalog=h('div',{class:'widget-catalog'});
@@ -2342,7 +2348,7 @@ function drawWidgetCatalog(){
   modalBody.scrollTop=0;
 }
 function drawWidgetConfiguration(){
-  const session=widgetModal,w=session.widget,adding=session.mode==='add',module=widgetEditorModule;
+  const session=widgetModal,w=session.widget,adding=session.mode==='add',module=widgetEditorModule;addDialog.dataset.mode=session.mode;
   setWidgetModalHead(adding?'إعداد الأداة الجديدة':'إعدادات الأداة',[widgetT(WIDGET_LABELS[w.type]||w.type),adding?layout.sections.find(s=>s.id===session.sectionId)?.name:w.id].filter(Boolean).join(' · '));
   const title=h('input',{id:adding?'layout-add-title':'wt-'+w.id,type:'text',value:w.title,maxlength:'200',dir:'auto','aria-label':'عنوان الأداة'});
   const visible=h('input',{id:'layout-widget-visible',type:'checkbox'});visible.checked=w.visible;
@@ -2369,7 +2375,7 @@ async function openWidgetEditor(id){
   if(addDialog.open||layoutBusy||layoutStale||!layout?.editable||layout.revision!==revision)return;
   const found=findWidget(id);if(!found)return;
   widgetModal={mode:'edit',revision,sectionId:found.section.id,id,widget:widgetEditorModule.cloneWidget(found.widget)};
-  addDialog.showModal();drawWidgetConfiguration();
+  addDialog.dataset.mode='edit';addDialog.showModal();drawWidgetConfiguration();
 }
 addForm.addEventListener('submit',async event=>{
   event.preventDefault();
