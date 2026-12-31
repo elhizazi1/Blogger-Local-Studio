@@ -1,6 +1,8 @@
 import { revisionOf } from './layout.js';
 const skinRe = /<b:skin\b[^>]*>([\s\S]*?)<\/b:skin\s*>/gi;
-const variableRe = /<(?:b:)?Variable\b([^>]*?)(?:\/>|>(?:[\s\S]*?<\/(?:b:)?Variable\s*>)?)/gi;
+const variableRe = /<(?:b:)?Variable\b((?:"[^"]*"|'[^']*'|[^'"<>])*?)(?:\/>|>(?:[\s\S]*?<\/(?:b:)?Variable\s*>)?)/gi;
+const groupOpenRe=/<(?:b:)?Group\b((?:"[^"]*"|'[^']*'|[^'"<>])*?)>/gi;
+const groupTokenRe=/<(\/?)(?:b:)?Group\b((?:"[^"]*"|'[^']*'|[^'"<>])*?)>/gi;
 const cssStart='/* BLS additional CSS start */',cssEnd='/* BLS additional CSS end */';
 function managedCss(content){
   const start=content.indexOf(cssStart),end=content.indexOf(cssEnd);
@@ -17,9 +19,16 @@ export function inspectTheme(xml) {
   const variables = [];
   for (const [skinIndex, skin] of skins.entries()) {
     const content = skin[1];
-    groups.push(...[...content.matchAll(/<(?:b:)?Group\b([^>]*?)>/gi)].map(m => attributes(m[1])));
-    const groupRanges = [...content.matchAll(/<(?:b:)?Group\b([^>]*?)>([\s\S]*?)<\/(?:b:)?Group\s*>/gi)]
-      .map((m,i) => ({ start: m.index, end: m.index + m[0].length, key: skinIndex + ':' + i, name: attributes(m[1]).description || attributes(m[1]).selector || attributes(m[1]).name || 'Group', hidden: /^true$/i.test(attributes(m[1]).hideEditor || '') }));
+    groups.push(...[...content.matchAll(groupOpenRe)].map(m => attributes(m[1])));
+    const groupRanges=[],stack=[];let groupIndex=0;
+    for(const token of content.matchAll(groupTokenRe)){
+      if(token[1]){const group=stack.pop();if(group)groupRanges.push({...group,end:token.index});continue;}
+      const attrs=attributes(token[2]),key=skinIndex+':'+groupIndex++;
+      if(/\/\s*$/.test(token[2]))continue;
+      stack.push({start:token.index,key,name:attrs.description||attrs.selector||attrs.name||'Group',hidden:stack.some(g=>g.hidden)||/^true$/i.test(attrs.hideEditor||'')});
+    }
+    // Do not treat malformed, unmatched groups as valid declarations.
+    groupRanges.sort((a,b)=>b.start-a.start);
     for (const m of content.matchAll(new RegExp(variableRe.source, 'gi'))) {
       const group = groupRanges.find(g => m.index >= g.start && m.index < g.end);
       const attrs=attributes(m[1]);

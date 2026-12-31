@@ -1504,15 +1504,17 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 /* Customizer-only layout: independent of Studio navigation and template layout. */
 .customize-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;min-width:0}
 .customize-config,.customize-preview-pane{min-width:0}
-.customize-mobile-tabs{display:flex;gap:7px;margin-block:10px 14px}
-.customize-mobile-tabs>.btn{flex:1;min-height:34px;padding:5px 9px}
-.customize-mobile-tabs>.btn[aria-pressed=true],.customize-preview-devices>.btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong);border-color:var(--accent)}
+.customize-preview-devices>.btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong);border-color:var(--accent)}
 .customize-preview-pane{display:none}
-.customize-workspace[data-preview=true] .customize-config{display:none}
-.customize-workspace[data-preview=true] .customize-preview-pane{display:block}
-.customize-group-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-block:0 10px}.customize-group-tools label{grid-column:1/-1}
-.customize-group-tools select{width:100%;min-width:0}
-.customize-group-tools .btn{justify-self:start;align-self:stretch;min-height:33px;font-size:11px;max-width:124px;white-space:normal;padding-inline:7px}
+.customize-group-tools{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:8px;align-items:center;margin-block:0 12px}.customize-group-tools label{grid-column:1/-1;margin:0}
+.customize-group-tools>.studio-select{margin:0;min-width:0}
+.customize-group-tools select,.customize-group-tools .btn{width:100%;min-width:0;height:42px;min-height:42px;margin:0;box-sizing:border-box}
+.customize-group-tools .btn{justify-content:center;font-size:12px;white-space:normal;padding:4px 6px;line-height:1.25}
+.customize-config .theme-history-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.customize-config .theme-history-btn{width:100%;min-width:0;justify-content:center;min-height:38px}
+.customize-config .theme-history-state{grid-column:1/-1;margin-inline-start:0}
+.customize-config .theme-tools{flex-wrap:nowrap}
+.customize-config #customize-count{flex:none;white-space:nowrap}
 #customize-fields{grid-template-columns:minmax(0,1fr);gap:10px}
 #customize-fields .theme-group{margin:3px 0 0}
 #customize-fields .theme-field{padding:10px;min-width:0}
@@ -1534,7 +1536,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .theme-background-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:8px}.theme-background-tools input,.theme-background-tools select{min-width:0;width:100%}
 .theme-color-options{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:5px}.theme-color-options .btn{min-height:26px!important}
 .theme-color-options .btn{min-height:30px;padding:4px 8px;font-size:12px}
-@media(min-width:900px){.customize-workspace{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.customize-mobile-tabs{display:none}.customize-workspace[data-preview=true] .customize-config,.customize-preview-pane{display:block}.customize-preview-pane{position:sticky;top:80px}.customize-config{max-height:72vh;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px}}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){.customize-workspace{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.customize-preview-pane{display:block}.customize-preview-pane{position:sticky;top:80px}.customize-config{max-height:72vh;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px}}
 @media(max-width:360px){.theme-font-tools{grid-template-columns:minmax(0,1fr) 68px auto auto}}
 </style>
 </head><body>
@@ -1660,7 +1662,6 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <section class="panel" data-section="customize">
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-adjust"/></svg>مصمّم المظهر</h2><div id="customize-status" role="status"></div></div>
 <p class="lead">إعدادات المظهر من متغيرات b:skin، مستقلة تمامًا عن تخطيط الأدوات. تُحفظ القيم في XML مع نسخة احتياطية.</p>
-<div class="customize-mobile-tabs"><button id="customize-edit-mode" class="btn" type="button" aria-pressed="true">الإعدادات</button><button id="customize-preview-mode" class="btn" type="button" aria-pressed="false">معاينة حية</button></div>
 <div class="customize-workspace"><div class="customize-config">
 <div class="theme-tools"><input id="customize-search" type="search" placeholder="ابحث عن لون أو خط أو متغير…" aria-label="البحث في إعدادات المظهر"><span id="customize-count" dir="ltr" role="status"></span></div>
 <p class="lead theme-history-help">التراجع والتقدم داخل الجلسة الحالية؛ احفظ المظهر لتطبيق التغييرات على القالب.</p>
@@ -3002,29 +3003,52 @@ byId('color-apply').addEventListener('click',()=>{
 colorDialog.addEventListener('cancel',event=>{event.preventDefault();closeStudioColor();});
 colorDialog.addEventListener('close',()=>{if(!colorDialog.open)colorTarget=null;});
 
-const customizeGroup=byId('customize-group'),customizePane=document.querySelector('.customize-preview-pane'),customizeWorkspace=document.querySelector('.customize-workspace'),customizeFrame=byId('customize-preview-frame');
-let customizeGroupList=[],customizePreviewTimer=0,customizePreviewSequence=0,customizePreviewDevice=innerWidth<900?'mobile':'desktop',customizePreviewReady=false;
+const customizeGroup=byId('customize-group'),customizePane=document.querySelector('.customize-preview-pane'),customizeFrame=byId('customize-preview-frame');
+const customizeDesktopMedia=matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)');
+let customizeGroupList=[],customizePreviewTimer=0,customizePreviewSequence=0,customizePreviewDevice='desktop',customizePreviewReady=false;
 const themeText=(el,value)=>window.StudioI18n?StudioI18n.setText(el,value):(el.textContent=value);
 function customizeCssChange(){const el=byId('customize-css');return additionalCssAvailable&&el&&el.value!==additionalCssOriginal?{additionalCss:el.value}:{};}
 function collectCustomizeChanges(){const changes=Object.create(null);for(const input of customizeFields.querySelectorAll('[data-theme-var]')){const original=customizeVars[Number(input.dataset.themeIndex)];if(input.value!==(original.value??original.default??''))changes[input.dataset.themeVar]=input.value;}return changes;}
 function scheduleCustomizePreview(){
   clearTimeout(customizePreviewTimer);const seq=++customizePreviewSequence;
-  if(!customizePreviewReady||!customizeRevision||customizeLoading||!document.querySelector('[data-section="customize"].active')||(innerWidth<900&&customizeWorkspace.dataset.preview!=='true'))return;
+  if(!customizeDesktopMedia.matches){if(customizeFrame.hasAttribute('src'))customizeFrame.removeAttribute('src');return;}
+  if(!customizePreviewReady||!customizeRevision||customizeLoading||!document.querySelector('[data-section="customize"].active'))return;
   customizePreviewTimer=setTimeout(async()=>{
     const status=byId('customize-preview-status');themeText(status,'جارٍ تحديث المعاينة…');
     try{
       const changes=collectCustomizeChanges(),result=await api('theme/preview','POST',{revision:customizeRevision,changes,...customizeCssChange()});
-      if(seq!==customizePreviewSequence)return;
+      if(seq!==customizePreviewSequence||!customizeDesktopMedia.matches)return;
       const target=new URL('/',location.origin);target.searchParams.set('__bls_theme_draft',result.token);target.searchParams.set('m',customizePreviewDevice==='mobile'?'1':'0');target.searchParams.set('bar','0');if(previewLanguage)target.searchParams.set('__bls_lang',previewLanguage);
       customizeFrame.src=target.href;themeText(status,isCustomizeDirty()?'معاينة التغييرات غير المحفوظة':'معاينة القالب الحالي');
     }catch(e){if(seq===customizePreviewSequence)themeText(status,'تعذرت معاينة المظهر');}
   },350);
 }
-function setCustomizeMode(preview){customizeWorkspace.dataset.preview=String(preview);byId('customize-edit-mode').setAttribute('aria-pressed',String(!preview));byId('customize-preview-mode').setAttribute('aria-pressed',String(preview));window.scrollTo({top:0,behavior:'auto'});scheduleCustomizePreview();}
-byId('customize-edit-mode').addEventListener('click',()=>setCustomizeMode(false));byId('customize-preview-mode').addEventListener('click',()=>setCustomizeMode(true));
 function customizeDevice(device){customizePreviewDevice=device;customizePane.dataset.device=device;byId('customize-desktop').setAttribute('aria-pressed',String(device==='desktop'));byId('customize-mobile').setAttribute('aria-pressed',String(device==='mobile'));scheduleCustomizePreview();}
 byId('customize-desktop').addEventListener('click',()=>customizeDevice('desktop'));byId('customize-mobile').addEventListener('click',()=>customizeDevice('mobile'));customizeDevice(customizePreviewDevice);
-addEventListener('resize',scheduleCustomizePreview);previewLanguageControl.addEventListener('change',scheduleCustomizePreview);
+customizeDesktopMedia.addEventListener('change',scheduleCustomizePreview);previewLanguageControl.addEventListener('change',scheduleCustomizePreview);
+const fallbackGroupLabels={'type:color':'الألوان','type:font':'الخطوط','type:size':'المقاسات','type:background':'الخلفيات'};
+function normalizeCustomizeGroups(variables){
+  const hasAuthored=variables.some(v=>v.groupKey&&v.groupKey!=='general'||v.group&&v.group!=='General');
+  return variables.map(v=>{
+    if(v.groupKey&&v.groupKey!=='general')return v;
+    if(v.group&&v.group!=='General')return {...v,groupKey:'legacy:'+v.group};
+    if(hasAuthored)return {...v,groupKey:'general',group:'General'};
+    // A flat skin has no authored sections: use the declared variable types only.
+    const type=String(v.type||'').toLowerCase(),groupKey=type==='color'?'type:color':type==='font'?'type:font':/^(length|size|number)$/.test(type)?'type:size':/^(background|image)$/.test(type)?'type:background':'general';
+    return {...v,groupKey,group:fallbackGroupLabels[groupKey]||'General'};
+  });
+}
+function setCustomizeGroupLabel(el,key,name){
+  const source=key==='general'?'عام':key==='additional-css'?'تنسيقات إضافية':fallbackGroupLabels[key];
+  if(source)themeText(el,source);else{el.textContent=name;el.setAttribute('data-no-i18n','');}
+}
+function customizeResetEntries(){
+  if(customizeGroup.value==='additional-css')return [['additional-css','']];
+  return customizeVars.flatMap((v,i)=>!v.editorHidden&&v.groupKey===customizeGroup.value&&v.default!=null&&customizeInputs.has(customizeKey(v,i))?[[customizeKey(v,i),v.default]]:[]);
+}
+function syncCustomizeReset(){
+  byId('customize-reset-group').disabled=customizeBusy||customizeLoading||templateBusy||!customizeGroup.value||!!byId('customize-search').value.trim()||!customizeResetEntries().some(([key,value])=>customizeInputs.get(key)?.value!==value);
+}
 function filterCustomize(){
   const query=byId('customize-search').value.trim().toLocaleLowerCase(),selected=customizeGroup.value;let visible=0,total=0;
   for(const el of customizeFields.querySelectorAll('.theme-field')){
@@ -3036,13 +3060,14 @@ function filterCustomize(){
     heading.hidden=!query||!hasVisible;
   }
   byId('customize-count').hidden=selected==='additional-css'&&!query;byId('customize-count').textContent=visible+' / '+total;
-  byId('customize-reset-group').disabled=customizeBusy||customizeLoading||!selected||!!query||!(selected==='additional-css'||customizeVars.some(v=>!v.editorHidden&&v.groupKey===selected&&v.default!=null));
+  syncCustomizeReset();
 }
 byId('customize-search').addEventListener('input',filterCustomize);
 customizeGroup.addEventListener('change',()=>{byId('customize-search').value='';filterCustomize();});
 byId('customize-reset-group').addEventListener('click',()=>{
-  const entries=customizeGroup.value==='additional-css'?[['additional-css','']]:customizeVars.flatMap((v,i)=>!v.editorHidden&&v.groupKey===customizeGroup.value&&v.default!=null?[[customizeKey(v,i),v.default]]:[]);
-  if(customizeHistory.recordBatch(entries)){for(const [key,value] of entries){const element=customizeInputs.get(key);if(element){element.value=value;element.dispatchEvent(new Event('input',{bubbles:true}));}}syncCustomizeHistory();scheduleCustomizePreview();}
+  if(byId('customize-reset-group').disabled)return;
+  const entries=customizeResetEntries();
+  if(customizeHistory.recordBatch(entries)){for(const [key,value] of entries){const element=customizeInputs.get(key);if(element){element.value=value;element.dispatchEvent(new Event('input',{bubbles:true}));}}syncCustomizeHistory();syncCustomizeReset();scheduleCustomizePreview();}
 });
 function lockCustomize(busy){customizeBusy=busy;const locked=busy||customizeLoading;byId('customize-save').disabled=locked;byId('customize-reload').disabled=locked;customizeGroup.disabled=locked;for(const input of customizeFields.querySelectorAll('input,button,select,textarea'))input.disabled=locked;syncCustomizeHistory();filterCustomize();}
 function numericParts(value){const m=/^(-?(?:\d+\.?\d*|\.\d+))([a-z%]*)$/i.exec(String(value??'').trim());return m?{n:Number(m[1]),unit:m[2]}:null;}
@@ -3083,12 +3108,12 @@ function mountBackgroundControl(v,input,wrapper){
 }
 async function loadCustomize({savedRevision=null}={}){
   const serial=++customizeRequest;customizeLoading=true;lockCustomize(customizeBusy);
-  try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision;customizeVars=result.variables;additionalCssOriginal=result.additionalCss||'';additionalCssAvailable=result.additionalCssAvailable===true;closeStudioColor();
+  try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision;customizeVars=normalizeCustomizeGroups(result.variables);additionalCssOriginal=result.additionalCss||'';additionalCssAvailable=result.additionalCssAvailable===true;closeStudioColor();
     const entries=themeEntries(customizeVars);
     if(savedRevision!==null&&savedRevision===result.revision)customizeHistory.reconcileSaved(entries);else customizeHistory.reset(entries);
     customizeInputs.clear();customizeFields.replaceChildren();
     const selectedGroup=customizeGroup.value;customizeGroupList=[...new Map(customizeVars.filter(v=>!v.editorHidden).map(v=>[v.groupKey||'general',v.group||'General']))].sort(([a],[b])=>(a==='general')-(b==='general'));
-    if(additionalCssAvailable)customizeGroupList.push(['additional-css','تنسيقات إضافية']);customizeGroup.replaceChildren();for(const [key,name] of customizeGroupList){const opt=document.createElement('option');opt.value=key;if(key==='general')themeText(opt,'عام');else if(key==='additional-css')themeText(opt,'تنسيقات إضافية');else{opt.textContent=name;opt.setAttribute('data-no-i18n','');}customizeGroup.append(opt);}
+    if(additionalCssAvailable)customizeGroupList.push(['additional-css','تنسيقات إضافية']);customizeGroup.replaceChildren();for(const [key,name] of customizeGroupList){const opt=document.createElement('option');opt.value=key;setCustomizeGroupLabel(opt,key,name);customizeGroup.append(opt);}
     if(customizeGroupList.some(([key])=>key===selectedGroup))customizeGroup.value=selectedGroup;
     if (!customizeVars.some(v=>!v.editorHidden)) customizeStatus.textContent='لا توجد متغيرات قابلة للتخصيص في b:skin';
     else customizeStatus.textContent='عدد المتغيرات: '+customizeVars.filter(v=>!v.editorHidden).length;
@@ -3096,7 +3121,7 @@ async function loadCustomize({savedRevision=null}={}){
     let previousGroup=null;
     for(const [groupKey,group] of customizeGroupList)for(const [index,v] of customizeVars.entries()){
       if(v.editorHidden||(v.groupKey||'general')!==groupKey)continue;
-      if(groupKey!==previousGroup){const heading=document.createElement('h3');heading.className='theme-group';if(groupKey==='general')themeText(heading,'عام');else{heading.textContent=group;heading.setAttribute('data-no-i18n','');}customizeFields.append(heading);previousGroup=groupKey;}
+      if(groupKey!==previousGroup){const heading=document.createElement('h3');heading.className='theme-group';setCustomizeGroupLabel(heading,groupKey,group);customizeFields.append(heading);previousGroup=groupKey;}
       const wrapper=document.createElement('div'), label=document.createElement('label'), input=document.createElement('input');
       wrapper.className='theme-field';wrapper.dataset.group=groupKey;wrapper.dataset.search=[v.name,v.description,v.type,group].join(' ').toLocaleLowerCase();
       label.textContent=v.description||v.name; label.setAttribute('data-no-i18n',''); input.dataset.themeVar=v.name;input.dataset.themeIndex=String(index);input.disabled=customizeBusy||customizeLoading;
@@ -3104,7 +3129,7 @@ async function loadCustomize({savedRevision=null}={}){
       const key=customizeKey(v,index);customizeInputs.set(key,input);
       input.addEventListener('focus',()=>customizeEditGroups.set(input,Symbol('edit')));
       input.addEventListener('blur',()=>customizeEditGroups.delete(input));
-      input.addEventListener('input',()=>{customizeHistory.record(key,input.value,customizeEditGroups.get(input)??null);syncCustomizeHistory();scheduleCustomizePreview();});
+      input.addEventListener('input',()=>{customizeHistory.record(key,input.value,customizeEditGroups.get(input)??null);syncCustomizeHistory();syncCustomizeReset();scheduleCustomizePreview();});
       wrapper.append(label,input);
       if(v.type==='color'){
         input.type='hidden';label.removeAttribute('for');
@@ -3129,7 +3154,7 @@ async function loadCustomize({savedRevision=null}={}){
     if(additionalCssAvailable){
       const heading=document.createElement('h3'),box=document.createElement('div'),label=document.createElement('label'),textarea=document.createElement('textarea'),help=document.createElement('small');
       heading.className='theme-group';themeText(heading,'تنسيقات إضافية');box.className='theme-field';box.dataset.group='additional-css';box.dataset.search='css additional custom';label.htmlFor='customize-css';themeText(label,'تنسيقات إضافية');textarea.id='customize-css';textarea.dir='ltr';textarea.spellcheck=false;textarea.rows=10;textarea.maxLength=64000;textarea.value=additionalCssOriginal;textarea.style.fontFamily='ui-monospace,monospace';textarea.addEventListener('focus',()=>customizeEditGroups.set(textarea,Symbol('css')));textarea.addEventListener('blur',()=>customizeEditGroups.delete(textarea));
-      textarea.addEventListener('input',()=>{customizeHistory.record('additional-css',textarea.value,customizeEditGroups.get(textarea)??null);syncCustomizeHistory();scheduleCustomizePreview();});customizeInputs.set('additional-css',textarea);themeText(help,'يحفظ CSS الإضافي في قسم مستقل داخل b:skin.');box.append(label,textarea,help);customizeFields.append(heading,box);
+      textarea.addEventListener('input',()=>{customizeHistory.record('additional-css',textarea.value,customizeEditGroups.get(textarea)??null);syncCustomizeHistory();syncCustomizeReset();scheduleCustomizePreview();});customizeInputs.set('additional-css',textarea);themeText(help,'يحفظ CSS الإضافي في قسم مستقل داخل b:skin.');box.append(label,textarea,help);customizeFields.append(heading,box);
     }
     filterCustomize();
   }catch(e){if(serial===customizeRequest){customizeStatus.textContent='خطأ: '+e.message;}}finally{if(serial===customizeRequest){customizeLoading=false;lockCustomize(customizeBusy);customizePreviewReady=true;scheduleCustomizePreview();}}

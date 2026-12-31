@@ -1278,6 +1278,10 @@
     "customize.repeat": "تكرار",
     "customize.noRepeat": "بدون تكرار",
     "customize.repeatX": "تكرار أفقي",
-    "customize.repeatY": "تكرار عمودي"
+    "customize.repeatY": "تكرار عمودي",
+    "customize.groupColors": "الألوان",
+    "customize.groupFonts": "الخطوط",
+    "customize.groupSizes": "المقاسات",
+    "customize.groupBackgrounds": "الخلفيات"
   }
 }

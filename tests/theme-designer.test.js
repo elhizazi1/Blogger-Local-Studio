@@ -47,3 +47,11 @@ test('additional CSS uses a separate reversible block, preserves the original XM
  const reverted=changeTheme(next.xml,next.revision,{},'');assert.equal(reverted.xml,xml);
  assert.throws(()=>changeTheme(xml,start.revision,{},'</style><script>bad()</script>'),/Invalid additional CSS/);
 });
+
+test('group parser handles quoted delimiters, self-closing groups and nested authored metadata',()=>{
+ const source=`<b:skin><![CDATA[/* <Group description="Empty"/><Group description="Main > Header"><Variable name="main" type="color" description="A > B" value="#123"/><Group description="Nested"><Variable name="nested" default="a > b" value="c"/></Group><Variable name="end" value="d"/></Group><Variable name="free" value="e"/> */]]></b:skin>`;
+ const {variables}=inspectTheme(source);
+ assert.deepEqual(variables.map(v=>v.group),['Main > Header','Nested','Main > Header','General']);
+ assert.equal(variables[0].description,'A > B');
+ assert.equal(variables[1].default,'a > b');
+});

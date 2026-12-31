@@ -50,3 +50,5 @@ Known limitations: the local engine cannot reproduce all proprietary Blogger-hos
 - Add local, dependency-free syntax highlighting for XML and explicit CSS/JavaScript regions, with a toggle, native text editing, a buffered viewport color window for large templates, and a clearly indicated plain-text fallback for exceptionally large or incompatible layouts.
 
 - Build the appearance editor from authored variable groups and metadata; preview unsaved values in an isolated iframe, support group resets, ranged values, font/background controls and independent additional CSS for compatible skins. Legacy theme-specific structural layout presets are not inferred.
+
+- Preserve authored appearance sections for older API responses, organize ungrouped skins by variable type, align section and history controls, and use a preview-free appearance editor on phones. Section restoration is scoped to the selected section and undoable as one action.

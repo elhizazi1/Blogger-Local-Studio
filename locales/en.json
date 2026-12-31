@@ -1278,6 +1278,10 @@
     "customize.repeat": "Repeat",
     "customize.noRepeat": "No repeat",
     "customize.repeatX": "Repeat horizontally",
-    "customize.repeatY": "Repeat vertically"
+    "customize.repeatY": "Repeat vertically",
+    "customize.groupColors": "Colors",
+    "customize.groupFonts": "Fonts",
+    "customize.groupSizes": "Sizes",
+    "customize.groupBackgrounds": "Backgrounds"
   }
 }

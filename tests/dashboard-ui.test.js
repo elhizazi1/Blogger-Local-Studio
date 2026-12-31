@@ -40,3 +40,17 @@ test('theme customization uses the staged Studio color dialog instead of a nativ
   assert.match(html, /colorTarget\.input\.value=value/);
   assert.match(html, /api\('theme','PUT',\{revision:customizeRevision,changes,\.\.\.customizeCssChange\(\)\}\)/);
 });
+
+test('appearance section fallback preserves legacy authored groups and organizes flat skins',()=>{
+ const code=html.slice(html.indexOf('const fallbackGroupLabels='),html.indexOf('function setCustomizeGroupLabel'));
+ const normalize=new Function(code+';return normalizeCustomizeGroups;')();
+ assert.deepEqual(normalize([{name:'one',group:'Header',type:'color'},{name:'two',group:'Footer',type:'font'},{name:'free',group:'General',type:'color'}]).map(v=>v.groupKey),['legacy:Header','legacy:Footer','general']);
+ assert.deepEqual(normalize([{group:'General',groupKey:'general',type:'color'},{type:'font'},{type:'length'},{type:'background'},{type:'string'}]).map(v=>v.groupKey),['type:color','type:font','type:size','type:background','general']);
+ assert.deepEqual(normalize([{group:'Same',groupKey:'0:1'},{group:'Same',groupKey:'0:2'}]).map(v=>v.groupKey),['0:1','0:2']);
+});
+test('phone appearance editor does not mount a live draft and section controls align',()=>{
+ assert.doesNotMatch(html,/id="customize-preview-mode"/);
+ assert.match(html,/customizeDesktopMedia=matchMedia\('\(min-width:900px\) and \(hover:hover\) and \(pointer:fine\)'\)/);
+ assert.match(html,/if\(!customizeDesktopMedia.matches\)\{if\(customizeFrame.hasAttribute\('src'\)\)customizeFrame.removeAttribute\('src'\);return;\}/);
+ assert.match(html,/customize-group-tools>\.studio-select\{margin:0/);
+});
