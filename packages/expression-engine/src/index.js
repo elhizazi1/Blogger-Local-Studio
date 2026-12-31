@@ -217,7 +217,7 @@ function member(value, key) {
 }
 // Collections are arrays; plain objects (such as widgets keyed by id) iterate over their values.
 const toList = value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : null;
-export function evaluate(expression, scope) {
+export function evaluate(expression, scope, options = {}) {
   const source = String(expression);
   let tokens;
   try { tokens = tokenize(source); } catch (error) {
@@ -248,6 +248,10 @@ export function evaluate(expression, scope) {
       } else {
         const key = tokens[i++].value.slice(1);
         value = () => member(target(), key);
+        // A terminal string-escape member may be inserted into a script
+        // without further HTML escaping. Binary/conditional operators
+        // produce new closures and intentionally discard this provenance.
+        value.scriptStringEscape = key === 'jsonEscaped' || key === 'jsEscaped';
       }
     }
     return value;
@@ -318,7 +322,9 @@ export function evaluate(expression, scope) {
       const fn = FUNCTIONS[token.value];
       return () => fn(...args.map(arg => arg()));
     }
-    return () => resolvePath(token.value, scope);
+    const path = () => resolvePath(token.value, scope);
+    path.scriptStringEscape = /\.(?:jsonEscaped|jsEscaped)$/.test(token.value);
+    return path;
   }
   const precedence = { 'not in': 4, 'not contains': 4, in: 4, to: 4, any: 4, none: 4, all: 4, count: 4, filter: 4, where: 4, map: 4, first: 4, limit: 4, take: 4, skip: 4, offset: 4, contains: 4, or: 1, '||': 1, and: 2, '&&': 2, '==': 3, '!=': 3, eq: 3, ne: 3, neq: 3, '>': 4, '<': 4, '>=': 4, '<=': 4, lt: 4, gt: 4, le: 4, lte: 4, ge: 4, gte: 4, fragment: 7, path: 7, params: 7, appendParams: 7, snippet: 7, format: 7, resizeImage: 7, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
   function binary(min) {
@@ -428,11 +434,12 @@ export function evaluate(expression, scope) {
     const whenFalse = conditional();
     return () => isTruthy(condition()) ? whenTrue() : whenFalse();
   }
-  if (!tokens.length) return undefined;
+  if (!tokens.length) return options.scriptString ? {value:undefined,scriptStringEscape:false} : undefined;
   try {
     const result = conditional();
     if (i !== tokens.length) throw new Error(`Unexpected expression token: ${peek()}`);
-    return result();
+    const value = result();
+    return options.scriptString ? {value,scriptStringEscape:result.scriptStringEscape === true} : value;
   } catch (error) {
     if (error instanceof ExpressionSyntaxError) throw error;
     throw new ExpressionSyntaxError(error.message, source, tokens[i]?.start ?? source.length);

@@ -14,8 +14,8 @@ function locate(source, node) {
   const before = source.slice(0, node.start);
   return { element: node.name, line: before.split('\n').length, column: before.length - before.lastIndexOf('\n'), offset: node.start };
 }
-function evaluate(expression, scope) {
-  try { return evaluateStrict(expression, scope); }
+function evaluate(expression, scope, options) {
+  try { return evaluateStrict(expression, scope, options); }
   catch (error) {
     if (!sink) throw error;
     sink.report(error, { expression: String(expression) });
@@ -43,7 +43,10 @@ export function sanitizeHtml(html) {
   };
   return String(html)
     .replace(/<\s*iframe\b([^>]*)>[\s\S]*?(?:<\/\s*iframe\s*>|$)/gi, safeEmbed)
-    .replace(/<\s*(script|object|embed|style|link|meta|base|form)\b[\s\S]*?(?:<\/\s*\1\s*>|$)/gi, '')
+    // Void elements do not consume subsequent article text. Keep stripping
+    // their entire opening tag, including > inside quoted attributes.
+    .replace(/<\s*(?:embed|link|meta|base)\b(?:"[^"]*"|'[^']*'|[^"'>])*?>/gi, '')
+    .replace(/<\s*(script|object|style|form)\b[\s\S]*?(?:<\/\s*\1\s*>|$)/gi, '')
     .replace(/<\s*(?:script|iframe|object|embed|style|link|meta|base|form)\b[^>]*>/gi, '')
     .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(\s(?:href|src|xlink:href|action|formaction)\s*=\s*)(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, '$1"#"');
@@ -651,7 +654,20 @@ function renderNode(node, scope, context) {
     return renderNodes(node.children, { ...scope, [key]: evaluate(node.attributes.value || '', scope) }, context);
   }
   if (node.name === 'b:eval') {
-    const value = evaluate(node.attributes.expr || '', scope);
+    const expression = node.attributes.expr || '';
+    const evaluated = context.scriptText ? evaluate(expression, scope, {scriptString:true}) : null;
+    const value = context.scriptText ? evaluated?.value : evaluate(expression, scope);
+    // A computed terminal .jsonEscaped/.jsEscaped is a string fragment, just
+    // like a direct data:x.jsonEscaped tag. Converting its escaped quotes into
+    // HTML entities corrupts script/JSON strings, where entities are literal.
+    // Revalidate and re-encode the fragment before emitting so an arbitrary
+    // object property with that name cannot introduce a raw string delimiter.
+    if (context.scriptText && evaluated?.scriptStringEscape && typeof value === 'string') {
+      try {
+        const decoded = JSON.parse('"'+value+'"');
+        return JSON.stringify(decoded).slice(1,-1).replace(/[<>&'`$\u2028\u2029]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4,'0'));
+      } catch { /* A non-string-escape value falls back to ordinary rendering. */ }
+    }
     const proto = value && typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
     if (context.scriptText && (Array.isArray(value) || proto === Object.prototype || proto === null)) {
       // Keep collections typed in script expressions and escape HTML-sensitive code points before serialization.

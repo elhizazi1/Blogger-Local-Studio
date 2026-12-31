@@ -1,3 +1,4 @@
+import { isTruthy } from '../../expression-engine/src/index.js';
 // Blogger v2 stores layout macros separately from the visitor document.
 // Expand only its declarative subset using the existing expression evaluator.
 const definitions = new Set(['macro:includable', 'b:section-contents']);
@@ -52,7 +53,7 @@ export function expandLegacyLayout(tree, evaluate, report) {
       const index=node.children.findIndex(child=>child.name==='macro:else');
       const yes=index<0?node.children:node.children.slice(0,index);
       const no=index<0?[]:[...(node.children[index].children||[]),...node.children.slice(index+1)];
-      return list(evaluate(node.attributes.cond||'',scope)?yes:no,scope,stack,sections);
+      return list(isTruthy(evaluate(node.attributes.cond||'',scope))?yes:no,scope,stack,sections);
     }
     if(node.name==='macro:else'||node.name==='macro:param')return [];
     if(node.name?.startsWith('macro:'))throw Error('Unsupported Blogger layout macro: '+node.name);

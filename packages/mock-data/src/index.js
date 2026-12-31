@@ -4,6 +4,19 @@ const stripTags = html => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/\
 // Cut at a word boundary so list snippets never end mid-word.
 const makeSnippet = (text, max = 160) => text.length <= max ? text : text.slice(0, max).replace(/\s+\S*$/, '') + '…';
 const withToString = (object, text) => Object.defineProperty(object, 'toString', { value: () => text, enumerable: false });
+// Intl construction is expensive: use six bounded, immutable formatters for
+// the two Studio preview languages instead of rebuilding four per article.
+const dateFormatters = new Map();
+function getDateFormatters(locale) {
+  if (!dateFormatters.has(locale)) {
+    dateFormatters.set(locale, {
+      header: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+      time: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }),
+      date: new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' })
+    });
+  }
+  return dateFormatters.get(locale);
+}
 // The old data tag is a display name, while newer themes traverse its fields.
 const authorData = (value, fallback, defaults) => {
   const details = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -51,12 +64,14 @@ function enrichPost(post, blog, commentsByPost) {
   const updated = parsePostDate(post.updated) || date;
   const formatLocale=blog.studioPreviewLanguage==='ar'?'ar-MA':'en-US';
   const body = post.body ?? (post.summary ? `<p>${String(post.summary).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '');
+  const plainText = stripTags(body);
+  const formats = getDateFormatters(formatLocale);
   const validLabels = (Array.isArray(post.labels) ? post.labels : []).filter(label =>
     (typeof label === 'string' && label.length > 0) || (label && typeof label === 'object' && typeof label.name === 'string' && label.name.length > 0));
   const labels = validLabels.map((value,index) => labelObject(value,index === validLabels.length - 1));
   const comments = commentsByPost.get(String(post.id ?? "")) || [];
   const featuredImage = absoluteImage(post.featuredImage, blog) ?? absoluteImage(post.image, blog) ?? `${String(blog.url || '').replace(/\/+$/, '')}/__studio/placeholder/${Math.abs(Number.parseInt(post.id, 10) || 0) % 6}.svg`;
-  const dateHeader = date ? date.toLocaleDateString(formatLocale, { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  const dateHeader = date ? formats.header.format(date) : '';
   return {
     ...post,
     // Mock posts without an image get a local placeholder; set "featuredImage": "" in blog.json to opt out.
@@ -65,18 +80,18 @@ function enrichPost(post, blog, commentsByPost) {
     thumbnailUrl: post.thumbnailUrl ?? featuredImage,
     resizeableUrl: post.resizeableUrl ?? featuredImage,
     body,
-    snippet: post.snippet ?? makeSnippet(stripTags(body)),
+    snippet: post.snippet ?? makeSnippet(plainText),
     author: authorData(post.author, blog.authorName || 'Local Author', { profileUrl: '#', avatarUrl: '', authorPhoto: { image: '', url: '' }, aboutMe: '' }),
     labels,
     hasLabels: labels.length > 0,
     timestampISO8601: date ? date.toISOString() : '',
-    timestamp: date ? date.toLocaleTimeString(formatLocale, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }) : '',
+    timestamp: date ? formats.time.format(date) : '',
     dateHeader,
     isDateStart: Boolean(dateHeader),
     isFirstPost: post.isFirstPost ?? false,
-    date: withToString({ iso8601: date ? date.toISOString() : '' }, date ? date.toLocaleDateString(formatLocale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : ''),
-    lastUpdated: withToString({ iso8601: updated?.toISOString() || '' }, updated ? updated.toLocaleDateString(formatLocale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : ''),
-    snippets: { short: makeSnippet(stripTags(body), 100), long: post.snippet ?? makeSnippet(stripTags(body), 320) },
+    date: withToString({ iso8601: date ? date.toISOString() : '' }, date ? formats.date.format(date) : ''),
+    lastUpdated: withToString({ iso8601: updated?.toISOString() || '' }, updated ? formats.date.format(updated) : ''),
+    snippets: { short: makeSnippet(plainText, 100), long: post.snippet ?? makeSnippet(plainText, 320) },
     link: post.url || '',
     shareUrl: `${String(blog.url || '').replace(/\/+$/, '')}${post.url || ''}`,
     sharePostUrl: post.sharePostUrl ?? `${String(blog.url || '').replace(/\/+$/, '')}${post.url || ''}`,
@@ -290,12 +305,24 @@ export function createPageScope(database, pathname = '/', options = {}) {
   blog.url = blog.canonicalUrl;
   blog.searchLabel = label || '';
   blog.searchQuery = query;
-  const labelNames = [...new Set(posts.flatMap(item => item.labels.map(entry => entry.name)))].sort();
-  const counts = labelNames.map(name => posts.filter(item => item.labels.some(entry => entry.name === name)).length);
-  const maxCount = Math.max(1, ...counts);
+  // Count each published article once for each of its labels, even when a
+  // feed lists the same label twice. Avoid a full post scan for every label.
+  const labelTotals = new Map();
+  let maxCount = 1;
+  for (const item of posts) {
+    for (const name of new Set(item.labels.map(entry => entry.name))) {
+      const count = (labelTotals.get(name) || 0) + 1;
+      labelTotals.set(name, count);
+      if (count > maxCount) maxCount = count;
+    }
+  }
+  const labelNames = [...labelTotals.keys()].sort();
   const blogRoot = String(blog.homepageUrl || '').replace(/\/+$/, '');
   // Blogger gives every label an absolute url, its post count and a 1-5 cloud size.
-  const labelCounts = labelNames.map((name, index) => withToString({ name, url: `${blogRoot}/search/label/${encodeURIComponent(name)}`, count: counts[index], cssSize: Math.max(1, Math.min(5, Math.ceil(counts[index] / maxCount * 5))) }, name));
+  const labelCounts = labelNames.map(name => {
+    const count = labelTotals.get(name);
+    return withToString({ name, url: `${blogRoot}/search/label/${encodeURIComponent(name)}`, count, cssSize: Math.max(1, Math.min(5, Math.ceil(count / maxCount * 5))) }, name);
+  });
   const monthBuckets = new Map(), yearBuckets = new Map();
   for (const entry of posts) {
     const match = /^([0-9]{4})-(0[1-9]|1[0-2])-/.exec(String(entry.published || ''));
