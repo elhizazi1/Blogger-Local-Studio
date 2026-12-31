@@ -237,7 +237,7 @@ export function previewInteractions({offline = false} = {}) {
       notice?.remove();notice=undefined;
       for(const choice of choices)choice.remove();
       choices=[];
-      outer?.classList.remove('bls-translation-open');
+      outer?.classList.remove('bls-translation-open','bls-translation-contained');
     };
     const clear = () => { clearTimeout(timer);clearInterval(poll);watch?.disconnect();removeNotice();timedOut=false; };
     function appendChoice({code,name,enabled}){
@@ -282,6 +282,13 @@ export function previewInteractions({offline = false} = {}) {
         for(const code of configuredCodes){let name=code;try{name=displayNames?.of(code)||code;}catch{}appendChoice({code,name:localizedName(code,name),enabled:false});}
       }
       outer?.classList.add('bls-translation-open');
+      // Some themes defer the real panel positioning to a hosted/lazy
+      // stylesheet. If that is unavailable, keep the fallback readable
+      // rather than forcing a clipped off-screen native container open.
+      if(outer){
+        const r=outer.getBoundingClientRect();
+        if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)outer.classList.add('bls-translation-contained');
+      }
     };
     const start = () => {
       clear();
@@ -292,7 +299,7 @@ export function previewInteractions({offline = false} = {}) {
       if(!offline&&navigator.onLine){timer=setTimeout(()=>{timedOut=true;showState();},45000);poll=setInterval(showState,750);}
     };
     const translationStyle = doc.createElement('style');
-    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}:where(.transC>button[data-bls-translation-choice]){display:flex;align-items:center;width:100%;padding:9px 12px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}:where(.transC>button[data-bls-translation-choice])::after{content:attr(aria-label)}.transC>button[data-bls-translation-choice="configured"]{opacity:.55;cursor:not-allowed}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
+    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.wTrans.bls-translation-contained{position:fixed!important;inset-block-start:60px!important;inset-block-end:auto!important;inset-inline-start:12px!important;inset-inline-end:12px!important;width:min(320px,calc(100vw - 24px))!important;max-block-size:calc(100vh - 72px)!important;margin-inline:auto!important;overflow:auto!important;z-index:2147483640!important;background:var(--contentB,Canvas);border:1px solid var(--contentL,#ccc);border-radius:8px;box-shadow:0 10px 24px #0002}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}:where(.transC>button[data-bls-translation-choice]){display:flex;align-items:center;width:100%;padding:9px 12px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}:where(.transC>button[data-bls-translation-choice])::after{content:attr(aria-label)}.transC>button[data-bls-translation-choice="configured"]{opacity:.55;cursor:not-allowed}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
     doc.head.append(translationStyle);
     translateToggle.addEventListener('change', start);
     window.addEventListener('online',()=>{if(translateToggle.checked)start();});
