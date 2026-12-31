@@ -151,3 +151,15 @@ test('visual move grips are exposed only through the validated canvas bridge, wi
   assert.match(html,/w\.movable!==undefined&&typeof w\.movable!=='boolean'/);
   assert.doesNotMatch(renderLayoutCanvas(xml),/data-bls-action="move"/);
 });
+
+test('visual move lives with eye and pencil, while mixed labels keep physical UI alignment',()=>{
+  const xml='<html><body><b:section id="s"><b:widget id="HTML1" type="HTML" title="English (العربية) 2026"/></b:section></body></html>';
+  const options={bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}};
+  const html=renderLayoutCanvas(xml,options);
+  const labelRow=html.match(/<div class="bls-wt">([\s\S]*?)<\/div>/)?.[1];
+  assert.match(labelRow,/<strong dir="auto"/);
+  assert.doesNotMatch(labelRow,/data-bls-action="move"/);
+  assert.match(html,/<div class="bls-widget-tools">[\s\S]*?data-bls-action="visibility"[\s\S]*?data-bls-action="edit"[\s\S]*?data-bls-action="move"/);
+  assert.match(html,/\.bls-sec-inner\[dir=rtl\] \.bls-wt strong\{text-align:right!important\}/);
+  assert.match(html,/\.bls-sec-inner\[dir=ltr\] \.bls-wt strong\{text-align:left!important\}/);
+});

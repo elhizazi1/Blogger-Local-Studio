@@ -1013,6 +1013,12 @@ html[dir="rtl"] .widget-link-summary{text-align:right}
 #layout-unlock-wrap .switch-text small{font-size:11px;line-height:1.4}
 #layout-add-dialog[data-mode="move"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
 #layout-add-dialog[data-mode="move"] #layout-add-form{max-height:min(78dvh,620px)}
+#layout-add-dialog[data-mode="delete"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
+.layout-widget-edit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.layout-widget-edit-actions:has(>button:only-child){grid-template-columns:minmax(0,1fr)}
+.layout-widget-edit-actions>.btn{width:100%;min-width:0;min-height:36px;padding:5px 8px;justify-content:center;font-size:12px}
+.layout-widget-delete-help{margin:0;line-height:1.6;font-size:13px}
+
 .layout-move-help{margin:0;font-size:12px;line-height:1.5}
 .layout-move-fields{display:grid;gap:10px;min-width:0}
 .layout-move-fields .studio-select{margin:0}
@@ -2454,7 +2460,17 @@ function drawWidgetConfiguration(){
     if(JSON.stringify(w)!==JSON.stringify(widgetEditorModule.cloneWidget(found.widget))&&!confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'))return;
     widgetModal={mode:'move',revision:layout.revision,id:session.id,sectionId:found.section.id,position:found.index};drawCanvasMove();addDialog.dataset.mode='move';
   }},'grip');
-  modalBody.replaceChildren(h('label',{class:'widget-setting-toggle',for:visible.id},h('span',{text:'إظهار الأداة'}),visible),h('div',{class:'widget-config-field'},h('label',{for:title.id,text:'عنوان الأداة'}),title),...(changePosition?[changePosition]:[]),config,help);
+  // Deletion is intentionally restricted to non-locked widgets even if local
+  // placement override is enabled. A newly added widget is always unlocked.
+  const removeWidget=adding||w.locked?null:makeModalButton('حذف الأداة',{id:'layout-edit-delete',class:'btn danger',onclick:()=>{
+    if(!modalOpenValid())return modalError('أعد تحميل التخطيط قبل متابعة التحرير.');
+    const found=findWidget(session.id);if(!found||found.widget.locked)return;
+    if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits())return modalError('احفظ تعديلاتك أو تراجع عنها قبل حذف الأداة.');
+    widgetModal={mode:'delete',revision:layout.revision,id:session.id,sectionId:found.section.id,edit:session};
+    drawCanvasDelete();
+  }},'trash');
+  const editActions=changePosition?h('div',{class:'layout-widget-edit-actions'},changePosition,removeWidget):null;
+  modalBody.replaceChildren(h('label',{class:'widget-setting-toggle',for:visible.id},h('span',{text:'إظهار الأداة'}),visible),h('div',{class:'widget-config-field'},h('label',{for:title.id,text:'عنوان الأداة'}),title),...(editActions?[editActions]:[]),config,help);
   const submit=makeModalButton(adding?'إضافة وحفظ':'تطبيق التعديلات',{id:'layout-add-submit',type:'submit',class:'btn primary'},adding?'plus':'check');
   modalFooter.replaceChildren(...(adding?[makeModalButton('العودة للقائمة',{id:'layout-widget-back',onclick:drawWidgetCatalog})]:[]),makeModalButton('إلغاء',{id:'layout-add-cancel',onclick:closeWidgetDialog}),submit);
   modalBody.scrollTop=0;title.focus({preventScroll:true});
@@ -2505,6 +2521,15 @@ function drawCanvasMove(){
   modalFooter.replaceChildren(makeModalButton('إلغاء',{id:'layout-add-cancel',onclick:closeWidgetDialog}),apply);
   rebuildTargets();modalBody.scrollTop=0;
 }
+function drawCanvasDelete(){
+  const session=widgetModal,found=session&&findWidget(session.id);if(!found||found.widget.locked)return;
+  addDialog.dataset.mode='delete';
+  setWidgetModalHead('حذف الأداة',[{text:found.widget.title||found.widget.id,dir:'auto',raw:true},{text:found.widget.id,dir:'ltr',raw:true}]);
+  modalBody.replaceChildren(h('p',{class:'note layout-widget-delete-help','data-tone':'warn',text:'هل تريد حذف هذه الأداة من القالب المحلي؟ ستُحفظ نسخة احتياطية قبل الحذف.'}),h('p',{class:'layout-widget-delete-help',text:'يمكنك استعادتها عبر زر استعادة التخطيط.'}));
+  const back=makeModalButton('إلغاء',{id:'layout-delete-cancel',onclick:()=>{widgetModal=session.edit;drawWidgetConfiguration();}});
+  const remove=makeModalButton('حذف الأداة',{id:'layout-delete-confirm',class:'btn danger',type:'submit'},'trash');
+  modalFooter.replaceChildren(back,remove);modalBody.scrollTop=0;back.focus({preventScroll:true});
+}
 async function openWidgetEditor(id){
   if(layoutBusy||layoutStale||!layout?.editable||addDialog.open)return;
   const revision=layout.revision;
@@ -2516,7 +2541,17 @@ async function openWidgetEditor(id){
 }
 addForm.addEventListener('submit',async event=>{
   event.preventDefault();
-  const session=widgetModal;if(!session||!modalOpenValid()||(session.mode!=='move'&&!session.widget)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  const session=widgetModal;if(!session||!modalOpenValid()||(!['move','delete'].includes(session.mode)&&!session.widget)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  if(session.mode==='delete'){
+    const found=findWidget(session.id);
+    if(!found||found.widget.locked||found.section.id!==session.sectionId){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+    if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){modalError('احفظ تعديلاتك أو تراجع عنها قبل حذف الأداة.');return;}
+    setLayoutBusy(true);const controls=[...addDialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);for(const [el] of controls)el.disabled=true;
+    try{await api('layout/widget/delete','POST',{id:session.id,revision:session.revision});addDialog.close();await loadLayout();feedback('تم حذف الأداة من القالب المحلي.','ok');show(current);}
+    catch(e){if(e.status===409){layoutStale=true;addDialog.close();modalError('أعد تحميل التخطيط قبل متابعة التحرير.');}else modalError(e.message,'error');}
+    finally{for(const [el,wasDisabled] of controls)el.disabled=wasDisabled;setLayoutBusy(false);}
+    return;
+  }
   if(session.mode==='move'){
     const from=findWidget(session.id),to=layout.sections.find(s=>s.id===session.sectionId);
     if(!from||!to||!canMoveWidget(from.widget)||!canAccept(to,from.section)||!Number.isInteger(session.position)||session.position<0||session.position>to.widgets.filter(w=>w.id!==session.id).length){modalError('لا يمكن نقل الأداة إلى هذا الموضع.','error');return;}

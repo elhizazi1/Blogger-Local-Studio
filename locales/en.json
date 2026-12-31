@@ -1288,6 +1288,11 @@
     "layout.moveBefore": "Before widget",
     "layout.moveLast": "End of section",
     "layout.moveRestricted": "Blogger may reject a layout that exceeds its limits when the theme is uploaded.",
-    "layout.moveInvalid": "The widget cannot be moved to this position."
+    "layout.moveInvalid": "The widget cannot be moved to this position.",
+    "layout.deleteWidget": "Delete widget",
+    "layout.deleteWidgetConfirm": "Delete this widget from the local theme? A backup will be saved first.",
+    "layout.deleteWidgetRestore": "You can restore it using Restore Layout.",
+    "layout.deleteWidgetUnsaved": "Save or discard your changes before deleting the widget.",
+    "layout.widgetDeleted": "Widget deleted from the local theme."
   }
 }

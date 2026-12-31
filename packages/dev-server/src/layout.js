@@ -593,7 +593,7 @@ export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', l
   const renderWidgetBox = w => {
     const id = w.attributes.id || '', type = w.attributes.type || 'Widget', locked = w.attributes.locked === 'true', hidden = w.attributes.visible === 'false';
     const cls = ['bls-widget','draggable-widget','widget',type,locked?'is-locked':'',hidden?'is-hidden':''].filter(Boolean).join(' ');
-    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+action('move',id,words.move,locked?'hidden':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'"><bdi dir="ltr">'+escapeCanvas(type)+'</bdi> · <bdi dir="ltr">'+escapeCanvas(id)+'</bdi></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+'</div></div>';
+    return '<div class="'+escapeCanvas(cls)+'"'+(id?' id="'+escapeCanvas(id)+'"':'')+' data-bls-widget="'+escapeCanvas(id)+'" data-type="'+escapeCanvas(type)+'"><div class="widget-content"><div class="bls-wt"><strong dir="auto" title="'+escapeCanvas(w.attributes.title||type)+'">'+escapeCanvas(w.attributes.title||type)+'</strong>'+(locked?'<span class="bls-lock" title="'+escapeCanvas(words.locked)+'" aria-label="'+escapeCanvas(words.locked)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>':'')+'</div><div class="bls-wm layout-widget-description" dir="ltr" title="'+escapeCanvas(type+' · '+id)+'"><bdi dir="ltr">'+escapeCanvas(type)+'</bdi> · <bdi dir="ltr">'+escapeCanvas(id)+'</bdi></div></div><div class="bls-widget-tools">'+action('visibility',id,hidden?words.show:words.hide,'aria-pressed="'+String(hidden)+'"')+action('edit',id,words.edit)+action('move',id,words.move,locked?'hidden':'')+'</div></div>';
   };
   const renderSectionBox = s => {
     const id=s.attributes.id||'',extraCls=safeAttr(s.attributes.class||''),name=s.attributes.name||id||'Section';
@@ -695,17 +695,22 @@ html body#layout .bls-widget{box-sizing:border-box!important;align-items:center!
 html body#layout .bls-widget .widget-content{flex:1 1 0!important;min-width:0!important;overflow:hidden!important}
 html body#layout .bls-widget .bls-wt{min-width:0;align-items:flex-start;gap:4px}
 html body#layout .bls-widget .bls-wt strong{unicode-bidi:isolate;min-width:0;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+/* Interface alignment is physical; label direction remains auto for text reading.
+   A third tool belongs with the existing eye and pencil, never in the title. */
+html body#layout .bls-sec-inner[dir=rtl] .bls-widget{direction:rtl}
+html body#layout .bls-sec-inner[dir=ltr] .bls-widget{direction:ltr}
+html body#layout .bls-sec-inner[dir=rtl] .bls-wt{direction:rtl;justify-content:flex-start}
+html body#layout .bls-sec-inner[dir=ltr] .bls-wt{direction:ltr;justify-content:flex-start}
+html body#layout .bls-sec-inner[dir=rtl] .bls-wt strong{text-align:right!important}
+html body#layout .bls-sec-inner[dir=ltr] .bls-wt strong{text-align:left!important}
+
 html body#layout .bls-widget .bls-wm{unicode-bidi:isolate;display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.25;white-space:nowrap;text-align:left}
 html body#layout .bls-sec-inner[dir=rtl] .bls-wm{text-align:right}
 html body#layout .bls-lock{display:grid;place-items:center;flex:0 0 16px;height:16px;color:var(--bls-muted)}
 html body#layout .bls-lock svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-html body#layout .bls-wt>.bls-move{flex:0 0 18px;width:18px;min-width:18px;height:22px;padding:1px;border-radius:4px;color:var(--bls-accent)}
-html body#layout .bls-wt>.bls-move svg{width:16px;height:16px}
-html[data-bls-large-cards] body#layout .bls-wt>.bls-move{flex-basis:23px;width:23px;min-width:23px;height:28px}
-html[data-bls-large-cards] body#layout .bls-wt>.bls-move svg{width:19px;height:19px}
 
 html body#layout .bls-widget-tools{flex:0 0 auto;align-items:center;gap:2px;margin:0!important}
-html body#layout .bls-widget-tools .bls-action{min-width:32px!important;height:32px!important;padding:4px!important}
+html body#layout .bls-widget-tools .bls-action{flex:0 0 32px;width:32px!important;min-width:32px!important;height:32px!important;padding:4px!important}
 html body#layout .widget.bls-widget{min-height:58px!important;height:58px!important;padding:7px 8px!important;border:2px solid transparent!important;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--bls-line)!important;border-radius:8px!important}
 html body#layout .bls-widget.is-hidden{outline:1px dashed var(--bls-line);outline-offset:-4px}
 html body#layout .bls-sec-widgets[data-bls-side-by-side]>.widget.bls-widget{border-inline-width:8px!important;border-radius:14px / 8px!important}
@@ -720,7 +725,7 @@ html[data-bls-large-cards] body#layout .bls-section .bls-sec-head code,html[data
 html[data-bls-large-cards] body#layout .bls-widget{min-height:80px!important;height:80px!important;padding:8px 9px!important;gap:5px!important}
 html[data-bls-large-cards] body#layout .bls-widget .bls-wt strong{font-size:18px!important;line-height:1.15!important}
 html[data-bls-large-cards] body#layout .bls-widget .bls-wm{font-size:14px!important;line-height:1.25}
-html[data-bls-large-cards] body#layout .bls-widget-tools .bls-action{min-width:39px!important;height:39px!important;padding:4px!important}
+html[data-bls-large-cards] body#layout .bls-widget-tools .bls-action{flex-basis:39px;width:39px!important;min-width:39px!important;height:39px!important;padding:4px!important}
 html[data-bls-large-cards] body#layout .bls-action svg{width:23px!important;height:23px!important}
 html[data-bls-large-cards] body#layout .bls-sec-inner>.bls-add{height:43px!important;font-size:16px!important}
 html[data-bls-large-cards] body#layout .bls-lock svg{width:15px;height:15px}

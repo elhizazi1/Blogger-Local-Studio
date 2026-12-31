@@ -1288,6 +1288,11 @@
     "layout.moveBefore": "قبل الأداة",
     "layout.moveLast": "نهاية القسم",
     "layout.moveRestricted": "قد يرفض Blogger ترتيباً يتجاوز قيوده عند رفع القالب.",
-    "layout.moveInvalid": "لا يمكن نقل الأداة إلى هذا الموضع."
+    "layout.moveInvalid": "لا يمكن نقل الأداة إلى هذا الموضع.",
+    "layout.deleteWidget": "حذف الأداة",
+    "layout.deleteWidgetConfirm": "هل تريد حذف هذه الأداة من القالب المحلي؟ ستُحفظ نسخة احتياطية قبل الحذف.",
+    "layout.deleteWidgetRestore": "يمكنك استعادتها عبر زر استعادة التخطيط.",
+    "layout.deleteWidgetUnsaved": "احفظ تعديلاتك أو تراجع عنها قبل حذف الأداة.",
+    "layout.widgetDeleted": "تم حذف الأداة من القالب المحلي."
   }
 }

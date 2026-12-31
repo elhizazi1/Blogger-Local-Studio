@@ -79,3 +79,11 @@ test('local move dialog and visual additions honor explicit override without alt
   assert.match(html,/!canMoveWidget\(from.widget\)\|\|!canAccept\(to,from.section\)/);
   assert.match(html,/id:'layout-edit-move'/);
 });
+
+test('widget deletion is a separate confirmed local action and locked widgets remain protected',()=>{
+  assert.match(html,/adding\|\|w.locked\?null:makeModalButton\('حذف الأداة'/);
+  assert.match(html,/function drawCanvasDelete\(\)/);
+  assert.match(html,/id:'layout-delete-confirm',class:'btn danger',type:'submit'/);
+  assert.match(html,/api\('layout\/widget\/delete','POST',\{id:session.id,revision:session.revision\}\)/);
+  assert.match(html,/if\(!found\|\|found.widget.locked\|\|found.section.id!==session.sectionId\)/);
+});
