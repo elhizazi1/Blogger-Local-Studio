@@ -6,7 +6,9 @@ test('hosted translation retains native controls, shows configured languages as 
  const source=previewInteractions.toString();
  assert.match(source,/button\[data-code\]/);
  assert.match(source,/Intl\.DisplayNames/);
- assert.match(source,/createElement\('li'\)/);
+ assert.match(source,/createElement\('button'\)/);
+ assert.match(source,/button.disabled=!enabled/);
+ assert.match(source,/button.setAttribute\('aria-label',name\)/);
  assert.match(source,/if\(initSucceeded\(\)\)\{clear\(\);return;\}/);
  assert.match(source,/45000/);
  assert.match(source,/MutationObserver\(showState\)/);
@@ -23,8 +25,10 @@ test('a blocked native translation frame is diagnosed without changing the secur
 
 test('an unrestricted language configuration displays an honest fallback and only recovers real Google choices',()=>{
  const source=previewInteractions.toString();
- assert.match(source,/included.length\?included:/);
- assert.match(source,/Example translation languages \(not selectable yet\)/);
+ assert.match(source,/configuredCodes=included.filter\(permits\)/);
+ assert.doesNotMatch(source,/Example translation languages|commonlySupported/);
+ assert.match(source,/data-bls-translation-choice/);
+ assert.doesNotMatch(source,/createElement\('select'\)/);
  assert.match(source,/select.goog-te-combo/);
  assert.match(source,/actualOptions\(\).some/);
  assert.match(source,/combo.dispatchEvent\(new Event\('change'/);

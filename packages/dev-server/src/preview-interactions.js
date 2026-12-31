@@ -220,55 +220,69 @@ export function previewInteractions({offline = false} = {}) {
     let config = {};
     try { const parsed=JSON.parse(translateConfig.textContent); if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))config=parsed; } catch {}
     const names = config.nm && typeof config.nm==='object' && !Array.isArray(config.nm) ? config.nm : {};
-    const validCode=code=>typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code);
+    const validCode=code=>typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/.test(code);
     const excluded = new Set((Array.isArray(config.el)?config.el:[]).filter(validCode).map(code=>code.toLowerCase()));
     const included = [...new Set((Array.isArray(config.il)?config.il:[]).filter(validCode))];
-    // A missing/empty inclusion list means unrestricted languages, not zero
-    // languages. The offline list is explicitly illustrative, not a claim
-    // that Google has responded or that these choices can translate locally.
-    const commonlySupported = 'ar en fr es de it pt nl ru uk tr hi ur bn id ms zh-CN zh-TW ja ko vi th fa he el sv pl cs ro hu sw af am bg da fi no sr sk sl ta te ml mr gu kn ne pa si fil ca eu gl'.split(' ');
+    // An unrestricted configuration does not tell us which languages the
+    // hosted service will actually return. Show only explicitly configured
+    // choices (disabled until the real Google control is available).
     const permits=code=>validCode(code)&&!excluded.has(code.toLowerCase())&&(!included.length||included.some(item=>item.toLowerCase()===code.toLowerCase()));
-    const languageCodes=[...new Set(included.length?included:[...Object.keys(names),...commonlySupported])].filter(permits).slice(0,100);
-    let timer,watch,poll,notice,timedOut=false;
-    const initSucceeded = () => Boolean(translatePanel.querySelector('button[data-code]'));
-    const nativeCombo=()=>doc.querySelector('select.goog-te-combo');
-    const actualOptions=()=>Array.from(nativeCombo()?.options||[]).filter(option=>permits(option.value)&&option.textContent?.trim()).slice(0,200);
-    const removeNotice = () => { notice?.remove(); notice=undefined; outer?.classList.remove('bls-translation-open'); };
+    const configuredCodes=included.filter(permits).slice(0,100);
+    let timer,watch,poll,notice,choices=[],timedOut=false;
+    const initSucceeded = () => Boolean(translatePanel.querySelector('button[data-code]:not([data-bls-translation-choice])'));
+    const nativeCombo=()=>doc.querySelector('#__google_translator_container select.goog-te-combo,select.goog-te-combo');
+    const actualOptions=()=>Array.from(nativeCombo()?.options||[]).filter(option=>permits(option.value)&&option.textContent?.trim()).slice(0,250);
+    const localizedName=(code,fallback)=>Object.hasOwn(names,code)&&typeof names[code]==='string'&&names[code].trim()?names[code].slice(0,100):fallback;
+    const removeNotice = () => {
+      notice?.remove();notice=undefined;
+      for(const choice of choices)choice.remove();
+      choices=[];
+      outer?.classList.remove('bls-translation-open');
+    };
     const clear = () => { clearTimeout(timer);clearInterval(poll);watch?.disconnect();removeNotice();timedOut=false; };
+    function appendChoice({code,name,enabled}){
+      // The recognizable theme contract uses buttons with aria-label for
+      // authored labels/checkmarks (via CSS pseudo-elements). Preserve this
+      // presentation rather than introduce an unrelated native select menu.
+      const button=doc.createElement('button');button.type='button';
+      button.dataset.blsTranslationChoice=enabled?'recovery':'configured';
+      if(enabled)button.dataset.code=code;
+      button.disabled=!enabled;
+      button.setAttribute('aria-label',name);
+      translatePanel.append(button);choices.push(button);
+      // Not all compatible themes render labels through CSS; ensure the
+      // chosen language is still visible in either contract.
+      const rendered=getComputedStyle(button,'::after').content;
+      if(!rendered||['none','normal','""',"''"].includes(rendered))button.textContent=name;
+    }
     const showState = () => {
       if(!translateToggle.checked){clear();return;}
       if(initSucceeded()){clear();return;}
       const disconnected=offline||!navigator.onLine;
       const failed=!!translatePanel.querySelector('.n.e')||timedOut;
-      // A theme's promise may have rejected at 30 seconds while its Google
-      // select finishes later. Use ONLY real option values for recovery.
+      // Keep native controls in charge whenever their asynchronous promise
+      // can still complete. On timeout, recover only real Google choices.
       const available=!disconnected&&failed?actualOptions():[];
       const state=disconnected?'offline':available.length?'recovery':failed?'failed':'loading';
       if(state==='loading' && translatePanel.querySelector('.n.w') && outer&&!outer.hidden){removeNotice();return;}
-      const signature=state==='recovery'?available.map(option=>option.value).join(','):'';
-      if(notice?.isConnected && notice.dataset.state===state && notice.dataset.options===signature)return;
+      const signature=state==='recovery'?available.map(option=>option.value+':'+option.textContent.trim()).join('|'):'';
+      if(notice?.isConnected && notice.dataset.state===state && notice.dataset.options===signature && choices.every(button=>button.isConnected))return;
       removeNotice();
       notice=doc.createElement('div');notice.className='bls-translation-status notranslate';notice.dataset.state=state;notice.dataset.options=signature;notice.setAttribute('role','status');notice.dir=ar?'rtl':'ltr';
       const message=doc.createElement('p');
       message.textContent=state==='offline'?(ar?'تحتاج ترجمة القالب إلى الوضع المتصل (Online).':'Theme translation requires Online mode.'):state==='failed'?(ar?'لم تستجب خدمة Google Translate بعد. تحقق من الاتصال وأعد تحميل المعاينة للمحاولة مجدداً.':'Google Translate has not responded. Check your connection and reload the preview to retry.'):state==='recovery'?(ar?'استجابت خدمة Google بعد انتهاء مهلة القالب. اختر لغة للمحاولة.':'Google responded after the theme timed out. Choose a language to try.'):(ar?'جارٍ تحميل لغات الترجمة من Google…':'Loading translation languages from Google…');
       notice.append(message);
-      if(state==='recovery'){
-        const select=doc.createElement('select');select.setAttribute('aria-label',ar?'لغة الترجمة':'Translation language');
-        const placeholder=doc.createElement('option');placeholder.value='';placeholder.textContent=ar?'اختر اللغة':'Choose language';select.append(placeholder);
-        for(const item of available){const option=doc.createElement('option');option.value=item.value;option.textContent=item.textContent.trim();select.append(option);}
-        select.addEventListener('change',()=>{
-          const combo=nativeCombo(),code=select.value;
-          if(!code||!combo||!actualOptions().some(option=>option.value===code))return;
-          beginTranslation();
-          combo.value=code;combo.dispatchEvent(new Event('change',{bubbles:true}));
-        });
-        notice.append(select);
-      }else if(languageCodes.length){
-        const heading=doc.createElement('small');heading.textContent=included.length?(ar?'اللغات المهيأة في القالب (غير متاحة للاختيار بعد)':'Languages configured in the theme (not selectable yet)'):(ar?'أمثلة للغات الترجمة (غير متاحة للاختيار بعد)':'Example translation languages (not selectable yet)');notice.append(heading);
-        const list=doc.createElement('ul');let displayNames;try{displayNames=new Intl.DisplayNames([language],{type:'language'});}catch{}
-        for(const code of languageCodes){const item=doc.createElement('li');let name=code;try{name=displayNames?.of(code)||code;}catch{}item.textContent=Object.hasOwn(names,code)&&typeof names[code]==='string'?names[code].slice(0,100):name;item.dir='auto';list.append(item);}notice.append(list);
+      if((state==='offline'||state==='failed')&&configuredCodes.length){
+        const heading=doc.createElement('small');heading.textContent=ar?'اللغات المهيأة في القالب (غير متاحة للاختيار بعد)':'Languages configured in the theme (not selectable yet)';notice.append(heading);
       }
-      translatePanel.append(notice);outer?.classList.add('bls-translation-open');
+      translatePanel.append(notice);
+      if(state==='recovery'){
+        for(const option of available)appendChoice({code:option.value,name:localizedName(option.value,option.textContent.trim()),enabled:true});
+      }else if(state==='offline'||state==='failed'){
+        let displayNames;try{displayNames=new Intl.DisplayNames([language],{type:'language'});}catch{}
+        for(const code of configuredCodes){let name=code;try{name=displayNames?.of(code)||code;}catch{}appendChoice({code,name:localizedName(code,name),enabled:false});}
+      }
+      outer?.classList.add('bls-translation-open');
     };
     const start = () => {
       clear();
@@ -279,7 +293,7 @@ export function previewInteractions({offline = false} = {}) {
       if(!offline&&navigator.onLine){timer=setTimeout(()=>{timedOut=true;showState();},45000);poll=setInterval(showState,750);}
     };
     const translationStyle = doc.createElement('style');
-    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}.bls-translation-status ul{list-style:none;margin:6px 0 0;padding:0;max-height:145px;overflow:auto;opacity:.7}.bls-translation-status li{padding:3px 0;overflow-wrap:anywhere}.bls-translation-status select{display:block;width:100%;max-width:100%;font:inherit;color:inherit;background:transparent;padding:6px;border:1px solid currentColor;border-radius:4px}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
+    translationStyle.textContent = '.wTrans.bls-translation-open{display:block!important;visibility:visible!important;opacity:1!important;transform:scale(1)!important}.bls-translation-status{padding:8px;font:inherit;color:inherit;white-space:normal}.bls-translation-status p{margin:0 0 8px;line-height:1.5}.bls-translation-status small{display:block;opacity:.75;line-height:1.4}.transC>button[data-bls-translation-choice="configured"]{opacity:.55;cursor:not-allowed}.transC:has(>.bls-translation-status)>.n.e{display:none!important}';
     doc.head.append(translationStyle);
     translateToggle.addEventListener('change', start);
     window.addEventListener('online',()=>{if(translateToggle.checked)start();});
@@ -323,7 +337,18 @@ export function previewInteractions({offline = false} = {}) {
     translatePanel.addEventListener('click',event=>{
       const button=event.target.closest?.('button[data-code]');
       if(!button)return;
-      if(button.getAttribute('data-code')==='page'){requested=false;translationAttempt=0;removeBlocked();return;}
+      const code=button.getAttribute('data-code');
+      if(button.dataset.blsTranslationChoice==='recovery'){
+        const combo=nativeCombo();
+        if(!combo||!actualOptions().some(option=>option.value===code))return;
+        beginTranslation();
+        combo.value=code;combo.dispatchEvent(new Event('change',{bubbles:true}));
+        // Reflect the actual requested option using the theme's selected
+        // class, not a claim that remote text translation has succeeded.
+        for(const choice of choices)choice.classList.toggle('s',choice===button);
+        return;
+      }
+      if(code==='page'){requested=false;translationAttempt=0;removeBlocked();return;}
       beginTranslation();
     },true);
     translateToggle.addEventListener('change',()=>{if(!translateToggle.checked){requested=false;translationAttempt=0;removeBlocked();}});
