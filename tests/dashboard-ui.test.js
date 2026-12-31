@@ -29,3 +29,14 @@ test('layout editor renders template data as text and never as markup', () => {
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(layoutScript), 'no HTML string injection in the layout editor');
   for (const id of ['layout-board','layout-save','layout-discard','layout-restore','layout-unlock','layout-state']) assert.match(html, new RegExp('id="' + id + '"'));
 });
+test('theme customization uses the staged Studio color dialog instead of a native color picker', () => {
+  assert.match(html, /<dialog id="studio-color-dialog" aria-labelledby="color-dialog-title"/);
+  for (const id of ['color-wheel','color-current-swatch','color-new-swatch','color-precise-value','color-hue','color-saturation','color-value','color-alpha','color-cancel','color-apply']) {
+    assert.match(html,new RegExp('id="'+id+'"'));
+  }
+  assert.doesNotMatch(html, /<input[^>]*type=["']color["']/);
+  assert.doesNotMatch(html, /input\.type\s*=\s*['"]color['"]/);
+  assert.match(html, /colorDialog\.showModal\(\)/);
+  assert.match(html, /colorTarget\.input\.value=value/);
+  assert.match(html, /api\('theme','PUT',\{revision:customizeRevision,changes\}\)/);
+});

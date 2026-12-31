@@ -13,3 +13,12 @@ test('theme designer edits b:skin only and updates rendered CSS', () => {
  assert.throws(()=>changeTheme(next.xml,initial.revision,{'accent.color':'#123456'}));
  assert.throws(()=>changeTheme(xml,initial.revision,{'layout.fake':'#123456'}));
 });
+test('staged color editor emits engine-compatible transparent and alpha colors', () => {
+ for(const color of ['#abc','#abcd','#12345680','rgba(12, 34, 56, 0.5)','transparent','rebeccapurple']){
+   const next=changeTheme(xml,inspectTheme(xml).revision,{'accent.color':color});
+   assert.equal(inspectTheme(next.xml).variables[0].value,color);
+   assert.ok(renderTemplate(next.xml,{}).includes('color:'+color));
+ }
+ assert.throws(()=>changeTheme(xml,inspectTheme(xml).revision,{'accent.color':'red; color:blue'}),/Invalid color/);
+ assert.throws(()=>changeTheme(xml,inspectTheme(xml).revision,{'accent.color':'url(evil)'}),/Invalid color/);
+});

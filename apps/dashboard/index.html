@@ -1306,6 +1306,48 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
   .studio-toast-close{inline-size:36px;block-size:36px}
 }
 @media(prefers-reduced-motion:reduce){.studio-toast,.studio-toast-icon svg,.studio-toast-progress{animation:none!important}}
+/* Studio color editor — deliberately independent of the platform color dialog. */
+.theme-color-trigger{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:6px 10px;background:var(--field);border:1px solid var(--line-strong);border-radius:6px;text-align:start;min-width:0}
+.theme-color-trigger:hover{border-color:var(--accent)}
+.theme-color-trigger:disabled{opacity:.6;cursor:not-allowed}
+.theme-color-value{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start;font:12px/1.5 ui-monospace,monospace}
+.theme-color-trigger svg{color:var(--muted);flex:none;width:16px;height:16px}
+.color-swatch{position:relative;display:block;overflow:hidden;flex:none;border:1px solid var(--line-strong);border-radius:5px;background:repeating-conic-gradient(#c7c7c7 0% 25%,#fff 0% 50%) 0 0/10px 10px}
+.color-swatch>span{position:absolute;inset:0;background:var(--swatch,transparent)}
+.color-swatch[data-unresolved=true]::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 47%,var(--danger) 47% 53%,transparent 53%)}
+.theme-color-trigger .color-swatch{width:29px;height:29px}
+#studio-color-dialog{box-sizing:border-box;width:min(400px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);padding:0;margin:auto;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--fg);box-shadow:var(--shadow-float);overflow:auto;overscroll-behavior:contain}
+#studio-color-dialog::backdrop{background:rgba(0,0,0,.55)}
+.color-dialog-head{position:sticky;top:0;z-index:2;background:var(--surface);padding:14px 16px 11px;border-bottom:1px solid var(--line)}
+.color-dialog-head h2{font-size:16px}
+.color-dialog-head p{margin:4px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.color-dialog-body{padding:14px 16px;display:grid;gap:12px;min-width:0}
+.color-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.color-comparison>div{min-width:0;display:grid;gap:4px}
+.color-comparison .color-swatch{width:100%;height:34px}
+.color-comparison code{font:11px/1.4 ui-monospace,monospace;direction:ltr;overflow-wrap:anywhere;color:var(--muted)}
+.color-comparison label{margin:0}
+.color-wheel{position:relative;justify-self:center;width:min(188px,100%);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle closest-side,#fff,transparent),conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);touch-action:none;cursor:crosshair;direction:ltr}
+.color-wheel-marker{position:absolute;pointer-events:none;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #222,0 1px 3px #0008}
+.color-controls{display:grid;gap:6px}
+.color-control{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr) 42px;align-items:center;gap:7px;min-width:0}
+.color-control label{font-size:12px;margin:0}
+.color-control output{direction:ltr;text-align:end;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+#studio-color-dialog .color-control input[type=range]{direction:ltr;appearance:none;-webkit-appearance:none;padding:0;margin:0;min-height:26px;height:26px;border:none;background:transparent;box-shadow:none;cursor:pointer;min-width:0}
+.color-control input[type=range]::-webkit-slider-runnable-track{height:9px;border-radius:6px;border:1px solid var(--line-strong);background:var(--track,var(--line))}
+.color-control input[type=range]::-moz-range-track{height:9px;border-radius:6px;border:1px solid var(--line-strong);background:var(--track,var(--line))}
+.color-control input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin-top:-6px;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--line-strong)}
+.color-control input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--line-strong)}
+#studio-color-dialog .color-control input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.color-precision{display:grid;gap:5px;min-width:0}
+.color-precision label{margin:0}
+#color-precise-value{direction:ltr;font:14px/1.4 ui-monospace,monospace;text-align:start}
+#color-precise-value[aria-invalid=true]{border-color:var(--danger)}
+.color-help{margin:0;color:var(--muted);font-size:11.5px}
+.color-error{margin:0;color:var(--danger);font-size:12px}
+.color-dialog-footer{position:sticky;bottom:0;background:var(--surface);padding:10px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-height:650px){.color-wheel{width:min(132px,100%)}.color-dialog-body{gap:7px;padding-block:9px}.color-dialog-head{padding-block:10px 8px}.color-controls{gap:3px}}
+
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M10 13l-2 2 2 2M14 13l2 2-2 2"/></symbol>
@@ -1427,6 +1469,31 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 <div id="customize-fields" class="grid"></div>
 <div class="actionbar sticky two-col"><button id="customize-reload" class="btn" type="button">إعادة تحميل</button><button id="customize-save" class="btn primary" type="button">حفظ المظهر</button></div>
 </section>
+
+<dialog id="studio-color-dialog" aria-labelledby="color-dialog-title" aria-describedby="color-picker-help">
+  <header class="color-dialog-head"><h2 id="color-dialog-title">اختيار اللون</h2><p id="color-variable-label" data-no-i18n></p></header>
+  <div class="color-dialog-body">
+    <div class="color-comparison">
+      <div><label>اللون الحالي</label><span class="color-swatch" id="color-current-swatch" aria-hidden="true"><span></span></span><code id="color-current-text" data-no-i18n></code></div>
+      <div><label>اللون الجديد</label><span class="color-swatch" id="color-new-swatch" aria-hidden="true"><span></span></span><code id="color-new-text" data-no-i18n></code></div>
+    </div>
+    <div id="color-wheel" class="color-wheel" aria-hidden="true"><span class="color-wheel-marker"></span></div>
+    <div class="color-controls">
+      <div class="color-control"><label for="color-hue">درجة اللون</label><input id="color-hue" type="range" min="0" max="359" step="1"><output id="color-hue-output" aria-hidden="true"></output></div>
+      <div class="color-control"><label for="color-saturation">التشبع</label><input id="color-saturation" type="range" min="0" max="100" step="1"><output id="color-saturation-output" aria-hidden="true"></output></div>
+      <div class="color-control"><label for="color-value">السطوع</label><input id="color-value" type="range" min="0" max="100" step="1"><output id="color-value-output" aria-hidden="true"></output></div>
+      <div class="color-control"><label for="color-alpha">عتامة اللون</label><input id="color-alpha" type="range" min="0" max="100" step="1"><output id="color-alpha-output" aria-hidden="true"></output></div>
+    </div>
+    <div class="color-precision">
+      <label for="color-precise-value">قيمة اللون (CSS)</label>
+      <input id="color-precise-value" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="512" aria-describedby="color-picker-help color-picker-error">
+      <p class="color-help" id="color-picker-help">أدخل لون CSS ثابتاً (HEX أو RGB أو HSL مثلاً). تُحوَّل الصيغ الأخرى إلى لون sRGB يدعمه القالب. ثم احفظ المظهر.</p>
+      <p class="color-error" id="color-picker-error" role="status" hidden>أدخل لوناً صحيحاً يدعمه القالب.</p>
+      <p class="color-help" id="color-picker-original-help" hidden>هذه القيمة الأصلية لا تمثل لوناً ثابتاً. يمكن إبقاؤها بالإلغاء أو استبدالها بلون صالح.</p>
+    </div>
+  </div>
+  <footer class="color-dialog-footer"><button class="btn" type="button" id="color-cancel">إلغاء</button><button class="btn primary" type="button" id="color-apply">تطبيق اللون</button></footer>
+</dialog>
 
 <section class="panel" data-section="settings">
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>اللغة والاتجاه</h2></div>
@@ -2424,6 +2491,121 @@ byId('download-template').addEventListener('click',async()=>{try{const {xml}=awa
 // Independent Blogger Theme Designer: b:skin variables, not widget settings.
 let customizeRevision='', customizeVars=[],customizeBusy=false,customizeRequest=0;
 const customizeFields=byId('customize-fields'), customizeStatus=byId('customize-status');
+// The picker is a staged editor: only Apply mutates the local form and only
+// Save Appearance writes the XML. CSS validation mirrors the server's accepted
+// representation and the browser rejects invalid color names/hex lengths.
+const colorDialog=byId('studio-color-dialog'), colorText=byId('color-precise-value');
+const colorWheel=byId('color-wheel'), colorMarker=colorWheel.querySelector('.color-wheel-marker');
+const colorCanvas=document.createElement('canvas');colorCanvas.width=colorCanvas.height=1;
+const colorContext=colorCanvas.getContext('2d',{willReadFrequently:true});
+const colorRanges=['hue','saturation','value','alpha'].map(name=>byId('color-'+name));
+let colorTarget=null,colorState={h:0,s:1,v:1,a:1};
+const clampColor=(x,min=0,max=1)=>Math.min(max,Math.max(min,x));
+function parseStudioColor(value){
+  const text=String(value).trim();
+  if(!/^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([a-z0-9+.,%/\s-]+\)|[a-z]+)$/i.test(text)||
+      /^(?:inherit|initial|unset|revert|currentcolor)$/i.test(text)||!CSS.supports('color',text))return null;
+  // Canvas canonicalizes named and legacy rgb()/rgba() values without adding
+  // arbitrary template data to the document's styles.
+  const hex=text.startsWith('#')?text.toLowerCase():null;
+  let normalized=hex;
+  if(!normalized&&colorContext){
+    colorContext.fillStyle='#010203';colorContext.fillStyle=text;const first=colorContext.fillStyle;
+    colorContext.fillStyle='#040506';colorContext.fillStyle=text;normalized=colorContext.fillStyle;
+    if(first!==normalized)return null;
+  }
+  if(!normalized)return null;
+  if(normalized.startsWith('#')){
+    let h=normalized.slice(1);if(h.length===3||h.length===4)h=[...h].map(x=>x+x).join('');
+    if(h.length!==6&&h.length!==8)return null;
+    return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16),h.length===8?parseInt(h.slice(6,8),16)/255:1];
+  }
+  const rgba=normalized.match(/^rgba?\(([^)]+)\)$/);
+  if(rgba&&rgba[1].includes(',')){
+    const parts=rgba[1].split(',').map(Number);
+    if(parts.length>=3&&parts.every(Number.isFinite))return [...parts.slice(0,3),parts[3]??1];
+  }
+  // Convert newer static browser-supported color spaces into the engine's
+  // sRGB representation. Sample an opaque pixel separately to avoid
+  // premultiplied-alpha rounding and retain the explicit normalized opacity.
+  if(!colorContext)return null;
+  const alpha=normalized.match(/\/\s*([\d.]+)(%)?\s*\)$/);
+  const opacity=alpha?clampColor(Number(alpha[1])/(alpha[2]?100:1)):1;
+  const opaque=alpha?normalized.replace(/\s*\/[^)]+(?=\)$)/,''):normalized;
+  colorContext.clearRect(0,0,1,1);colorContext.fillStyle=opaque;colorContext.fillRect(0,0,1,1);
+  const bytes=colorContext.getImageData(0,0,1,1).data;
+  return [bytes[0],bytes[1],bytes[2],alpha?opacity:bytes[3]/255];
+}
+function rgbaToHsv([r,g,b,a],priorHue=0){
+  r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;let h=priorHue;
+  if(d){h=60*(max===r?(g-b)/d:max===g?(b-r)/d+2:(r-g)/d+4);h=(h+360)%360;}
+  return {h,s:max?d/max:0,v:max,a};
+}
+function hsvToHex({h,s,v,a}){
+  const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
+  const rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  const hex=n=>Math.round(clampColor(n)*255).toString(16).padStart(2,'0');
+  return '#'+rgb.map(n=>hex(n+m)).join('')+(a<1?hex(a):'');
+}
+function setColorSwatch(node,value){
+  const valid=!!parseStudioColor(value);node.dataset.unresolved=String(!valid);
+  node.style.setProperty('--swatch',valid?String(value).trim():'transparent');
+}
+function syncColorControls(){
+  const {h,s,v,a}=colorState,rad=h*Math.PI/180;
+  colorMarker.style.left=(50+Math.sin(rad)*s*50)+'%';colorMarker.style.top=(50-Math.cos(rad)*s*50)+'%';
+  colorMarker.style.backgroundColor=hsvToHex({h,s,v,a:1});
+  const values=[Math.round(h)%360,Math.round(s*100),Math.round(v*100),Math.round(a*100)];
+  colorRanges.forEach((range,i)=>{range.value=String(values[i]);byId(range.id+'-output').textContent=values[i]+(i===0?'°':'%');});
+  colorRanges[0].style.setProperty('--track','linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)');
+  colorRanges[1].style.setProperty('--track','linear-gradient(to right,#fff,hsl('+h+' 100% 50%))');
+  colorRanges[2].style.setProperty('--track','linear-gradient(to right,#000,'+hsvToHex({h,s,v:1,a:1})+')');
+  colorRanges[3].style.setProperty('--track','linear-gradient(to right,transparent,'+hsvToHex({h,s,v,a:1})+'), repeating-conic-gradient(#bbb 0% 25%,#fff 0% 50%) 0 0/8px 8px');
+}
+function syncColorProposal(){
+  const value=colorText.value.trim(),parsed=parseStudioColor(value),invalid=!parsed;
+  byId('color-apply').disabled=invalid;colorText.setAttribute('aria-invalid',String(invalid));
+  byId('color-picker-error').hidden=!invalid;setColorSwatch(byId('color-new-swatch'),value);
+  byId('color-new-text').textContent=value;
+}
+function proposeWheelColor(){colorText.value=hsvToHex(colorState);syncColorControls();syncColorProposal();}
+function closeStudioColor(){if(colorDialog.open)colorDialog.close();}
+function openStudioColor(input,trigger,label){
+  if(customizeBusy||templateBusy)return;
+  const value=input.value,parsed=parseStudioColor(value);colorTarget={input,trigger};
+  byId('color-variable-label').textContent=label;
+  byId('color-current-text').textContent=value;setColorSwatch(byId('color-current-swatch'),value);
+  byId('color-picker-original-help').hidden=!!parsed;
+  // Unsupported CSS expressions are never silently substituted. The wheel
+  // starts from a neutral color, but the input remains the original until edit.
+  colorState=parsed?rgbaToHsv(parsed):{h:0,s:0,v:1,a:1};
+  colorText.value=value;syncColorControls();syncColorProposal();colorDialog.showModal();
+  byId('color-cancel').focus({preventScroll:true});
+}
+colorText.addEventListener('input',()=>{const parsed=parseStudioColor(colorText.value);if(parsed){colorState=rgbaToHsv(parsed,colorState.h);syncColorControls();}syncColorProposal();});
+colorText.addEventListener('keydown',e=>{if(e.key==='Enter'&&!byId('color-apply').disabled){e.preventDefault();byId('color-apply').click();}});
+colorRanges.forEach((range,i)=>range.addEventListener('input',()=>{colorState[['h','s','v','a'][i]]=Number(range.value)/(i===0?1:100);proposeWheelColor();}));
+function updateWheelFromPointer(event){
+  const rect=colorWheel.getBoundingClientRect(),x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
+  colorState.s=clampColor(Math.hypot(x,y)/(rect.width/2));
+  if(colorState.s>0.005)colorState.h=(Math.atan2(x,-y)*180/Math.PI+360)%360;
+  proposeWheelColor();
+}
+colorWheel.addEventListener('pointerdown',e=>{if(e.button!==0)return;colorWheel.setPointerCapture(e.pointerId);updateWheelFromPointer(e);});
+colorWheel.addEventListener('pointermove',e=>{if(colorWheel.hasPointerCapture(e.pointerId))updateWheelFromPointer(e);});
+byId('color-cancel').addEventListener('click',closeStudioColor);
+byId('color-apply').addEventListener('click',()=>{
+  const raw=colorText.value.trim();if(!colorTarget?.input.isConnected||customizeBusy)return;
+  const parsed=parseStudioColor(raw);if(!parsed)return;
+  // Preserve already supported forms and authored values. Normalize other
+  // static CSS colors, including HSL or modern rgb() syntax, to sRGB HEX.
+  const direct=raw.replace(/^rgba?\(/i,match=>match.toLowerCase());
+  const value=raw===colorTarget.input.value?raw:/^(?:#[0-9a-fA-F]{3,8}|rgba?\([\d.,%\s]+\)|[a-zA-Z]+)$/.test(direct)?direct:hsvToHex(rgbaToHsv(parsed));
+  colorTarget.input.value=value;colorTarget.input.dispatchEvent(new Event('input',{bubbles:true}));
+  closeStudioColor();
+});
+colorDialog.addEventListener('close',()=>{const trigger=colorTarget?.trigger;colorTarget=null;if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});});
+
 function filterCustomize(){
   const query=byId('customize-search').value.trim().toLocaleLowerCase();let visible=0;
   for(const el of customizeFields.querySelectorAll('.theme-field')){
@@ -2437,9 +2619,9 @@ function filterCustomize(){
   byId('customize-count').textContent=visible+' / '+customizeVars.length;
 }
 byId('customize-search').addEventListener('input',filterCustomize);
-function lockCustomize(busy){customizeBusy=busy;byId('customize-save').disabled=busy;byId('customize-reload').disabled=busy;for(const input of customizeFields.querySelectorAll('input'))input.disabled=busy;}
+function lockCustomize(busy){customizeBusy=busy;byId('customize-save').disabled=busy;byId('customize-reload').disabled=busy;for(const input of customizeFields.querySelectorAll('input,button'))input.disabled=busy;}
 async function loadCustomize(){
-  const serial=++customizeRequest;try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision; customizeVars=result.variables;
+  const serial=++customizeRequest;try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision; customizeVars=result.variables;closeStudioColor();
     customizeFields.replaceChildren();
     if (!customizeVars.length) customizeStatus.textContent='لا توجد متغيرات قابلة للتخصيص في b:skin';
     else customizeStatus.textContent='عدد المتغيرات: '+customizeVars.length;
@@ -2451,8 +2633,23 @@ async function loadCustomize(){
       const wrapper=document.createElement('div'), label=document.createElement('label'), input=document.createElement('input');
       wrapper.className='theme-field';wrapper.dataset.search=[v.name,v.description,v.type,group].join(' ').toLocaleLowerCase();
       label.textContent=v.description||v.name; label.setAttribute('data-no-i18n',''); input.dataset.themeVar=v.name;input.disabled=customizeBusy;
-      input.value=v.value??v.default??''; input.type=v.type==='color'&&/^#[0-9a-f]{6}$/i.test(input.value)?'color':'text';
-      wrapper.append(label,input);const hint=document.createElement('small');hint.textContent=v.name+' · '+(v.type||'unknown');wrapper.append(hint);customizeFields.append(wrapper);
+      input.value=v.value??v.default??'';input.type='text';input.id='theme-var-'+customizeFields.children.length;label.htmlFor=input.id;
+      wrapper.append(label,input);
+      if(v.type==='color'){
+        input.type='hidden';label.removeAttribute('for');
+        const trigger=document.createElement('button'),swatch=document.createElement('span'),paint=document.createElement('span'),value=document.createElement('code');
+        trigger.type='button';trigger.className='theme-color-trigger';trigger.disabled=customizeBusy;
+        trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','studio-color-dialog');
+        label.id=input.id+'-label';trigger.setAttribute('aria-labelledby',label.id+' '+input.id+'-value');
+        swatch.className='color-swatch';swatch.setAttribute('aria-hidden','true');swatch.append(paint);
+        value.className='theme-color-value';value.id=input.id+'-value';value.setAttribute('data-no-i18n','');
+        trigger.append(swatch,value);trigger.insertAdjacentHTML('beforeend','<svg class="ic" aria-hidden="true"><use href="#i-adjust"/></svg>');
+        function update(){value.textContent=input.value;setColorSwatch(swatch,input.value);}
+        input.addEventListener('input',update);update();
+        trigger.addEventListener('click',()=>openStudioColor(input,trigger,v.description||v.name));
+        wrapper.append(trigger);
+      }
+      const hint=document.createElement('small');hint.textContent=v.name+' · '+(v.type||'unknown');wrapper.append(hint);customizeFields.append(wrapper);
     }
     filterCustomize();
   }catch(e){customizeStatus.textContent='خطأ: '+e.message;}

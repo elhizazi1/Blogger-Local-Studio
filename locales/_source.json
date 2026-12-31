@@ -1216,6 +1216,18 @@
     "apiError.langPack31": "تتطلب إدارة حزم اللغات الوصول عبر عنوان الاستوديو المحلي.",
     "apiError.langPack32": "حزم اللغات تتطلب صيغة JSON.",
     "apiError.langPack33": "ملف JSON لحزمة اللغة غير صالح.",
-    "langPack.export": "تنزيل حزمة اللغة"
+    "langPack.export": "تنزيل حزمة اللغة",
+    "colorPicker.title": "اختيار اللون",
+    "colorPicker.current": "اللون الحالي",
+    "colorPicker.new": "اللون الجديد",
+    "colorPicker.hue": "درجة اللون",
+    "colorPicker.saturation": "التشبع",
+    "colorPicker.value": "السطوع",
+    "colorPicker.alpha": "عتامة اللون",
+    "colorPicker.precision": "قيمة اللون (CSS)",
+    "colorPicker.help": "أدخل لون CSS ثابتاً (HEX أو RGB أو HSL مثلاً). تُحوَّل الصيغ الأخرى إلى لون sRGB يدعمه القالب. ثم احفظ المظهر.",
+    "colorPicker.invalid": "أدخل لوناً صحيحاً يدعمه القالب.",
+    "colorPicker.original": "هذه القيمة الأصلية لا تمثل لوناً ثابتاً. يمكن إبقاؤها بالإلغاء أو استبدالها بلون صالح.",
+    "colorPicker.apply": "تطبيق اللون"
   }
 }
