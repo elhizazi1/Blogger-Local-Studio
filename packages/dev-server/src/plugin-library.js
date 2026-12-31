@@ -9,6 +9,18 @@ import { createZip } from './plugin-archive.js';
 const MAX_ZIP=2*1024*1024, MAX_ARCHIVES=64;
 const error=(message,status=400)=>Object.assign(new Error(message),{status});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+// Repeated snapshots and bulk archive imports used to unpack every ZIP on
+// every request. Cache only validated descriptors, never executable bytes or
+// a permission decision. Each reuse must match a high-resolution file stamp.
+const MAX_SCAN_CACHES=8, descriptorCaches=new Map();
+const statStamp=stat=>stat&&[stat.dev,stat.ino,stat.size,stat.mode,stat.mtimeNs,stat.ctimeNs].join(':');
+const statArchive=file=>lstat(file,{bigint:true});
+function rememberDescriptors(dir,descriptors){
+  descriptorCaches.delete(dir);
+  descriptorCaches.set(dir,descriptors);
+  while(descriptorCaches.size>MAX_SCAN_CACHES)descriptorCaches.delete(descriptorCaches.keys().next().value);
+}
+
 const filenameOk=name=>typeof name==='string'&&name.length<=200&&/^[\p{L}\p{N}][\p{L}\p{N} _.()+-]*\.zip$/iu.test(name)&&!name.includes('..');
 async function directory(root){
   const dir=join(root,'plugin-library');
@@ -42,11 +54,26 @@ function describe(name,bytes){
 async function scan(root){
   const dir=await directory(root);
   const files=(await readdir(dir,{withFileTypes:true})).filter(e=>/\.zip$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name));
-  const entries=[],rejected=[];
+  const entries=[],rejected=[],previous=descriptorCaches.get(dir),descriptors=new Map();
   for(const e of files.slice(0,MAX_ARCHIVES)){
-    try{if(!e.isFile()||e.isSymbolicLink())throw error('Not a regular ZIP file');entries.push(describe(e.name,await readArchive(dir,e.name)));}
-    catch{rejected.push(e.name);}
+    try{
+      if(!e.isFile()||e.isSymbolicLink()||!filenameOk(e.name))throw error('Not a regular ZIP file');
+      const file=join(dir,e.name),before=await statArchive(file);
+      if(!before.isFile()||before.isSymbolicLink()||before.size>BigInt(MAX_ZIP))throw error('Not a regular ZIP file');
+      const stamp=statStamp(before),cached=previous?.get(e.name);
+      let descriptor;
+      if(cached?.stamp===stamp)descriptor=cached.descriptor;
+      else {
+        // Invalid files are also remembered, but only if the file did not
+        // change during validation. Replacing them will force a fresh scan.
+        try{descriptor=describe(e.name,await readArchive(dir,e.name));}catch{descriptor=null;}
+        if(statStamp(await statArchive(file))!==stamp)throw error('Archive changed while reading');
+      }
+      descriptors.set(e.name,{stamp,descriptor});
+      if(descriptor)entries.push(descriptor);else rejected.push(e.name);
+    }catch{rejected.push(e.name);}
   }
+  rememberDescriptors(dir,descriptors);
   return {dir,entries,rejected,overflow:Math.max(0,files.length-MAX_ARCHIVES),count:files.length};
 }
 export async function listPluginLibrary(root,plugins){
@@ -64,7 +91,9 @@ export async function archivePlugin(root,input){
   const archive=describe(name,bytes);
   const {dir,entries,count}=await scan(root);
   const existing=entries.find(e=>e.sha256===digest);
-  if(existing)return existing;
+  // Deduplication is an import outcome, so confirm the stored bytes even
+  // if its descriptor came from the inexpensive listing cache.
+  if(existing)return (await getLibraryArchive(root,existing.file,digest)).archive;
   if(count>=MAX_ARCHIVES)throw error('Plugin library is full (64 ZIP archives)',409);
   const path=join(dir,name);let handle,complete=false;
   try{
@@ -116,8 +145,8 @@ export async function pluginLibraryRevision(root){
   const files=(await readdir(dir,{withFileTypes:true})).filter(e=>/\.zip$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name));
   const stamps=[];
   for(const e of files.slice(0,MAX_ARCHIVES)){
-    const stat=await lstat(join(dir,e.name)).catch(()=>null);
-    stamps.push([e.name,stat?.size,stat?.mtimeMs,stat?.ctimeMs,stat?.mode]);
+    const stat=await statArchive(join(dir,e.name)).catch(()=>null);
+    stamps.push([e.name,statStamp(stat)]);
   }
   return hash(JSON.stringify([files.length,stamps]));
 }

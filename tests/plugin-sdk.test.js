@@ -273,3 +273,34 @@ test('coherent plugin snapshot and metadata revision live-update after archive a
   const invalid=await snapshot();assert.equal(invalid.archives.length,0);assert.deepEqual(invalid.rejected,['manual.zip']);
   assert.equal((await call('plugins/snapshot','GET',undefined,{Origin:'null'})).status,403);
 }));
+
+test('warm archive descriptors invalidate same-sized replacements, invalid ZIPs and stale action digests',()=>fixture(async(root,call)=>{
+  const {createZip}=await import('../packages/dev-server/src/plugin-archive.js');
+  const {utimes}=await import('node:fs/promises');
+  const packageBytes=(name)=>createZip([
+    {path:'plugin.json',bytes:Buffer.from(JSON.stringify({...manifest,name}))},
+    {path:'ui.js',bytes:Buffer.from(ui)}
+  ]);
+  const old=packageBytes('One'),updated=packageBytes('Two');
+  assert.equal(old.length,updated.length);
+  const dir=join(root,'plugin-library');await mkdir(dir);
+  const file=join(dir,'manual.zip');await writeFile(file,old);
+  const snap=async()=>await (await call('plugins/snapshot')).json();
+  const initial=await snap(),a=initial.archives[0];
+  assert.equal(a.name,'One');assert.deepEqual(await snap(),initial);
+  const times=await lstat(file);
+  await writeFile(file,updated);await utimes(file,times.atime,times.mtime);
+  const next=await snap(),b=next.archives[0];
+  assert.equal(b.name,'Two');assert.notEqual(b.sha256,a.sha256);
+  assert.notEqual(next.revision,initial.revision);
+  assert.equal((await call('plugin-library/manual.zip/install','POST',{sha256:a.sha256})).status,409);
+  assert.equal((await call('plugin-library/manual.zip/remove','POST',{sha256:a.sha256})).status,409);
+  assert.equal((await call('plugin-library/manual.zip/download?sha256='+a.sha256)).status,409);
+  const unchanged=await call('plugin-library/import','POST',{kind:'zip',data:b64(updated)});
+  assert.equal(unchanged.status,201);assert.equal((await unchanged.json()).archive.file,'manual.zip');
+  await writeFile(file,Buffer.alloc(old.length));
+  const invalid=await snap();assert.deepEqual(invalid.archives,[]);assert.deepEqual(invalid.rejected,['manual.zip']);
+  assert.deepEqual(await snap(),invalid);
+  await writeFile(file,old);
+  assert.equal((await snap()).archives[0].sha256,a.sha256);
+}));
