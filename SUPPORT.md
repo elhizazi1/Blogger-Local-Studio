@@ -1,7 +1,7 @@
 # Support
 
 - [Official website](https://studio.siwane.xyz/)
-- [English documentation](README.en.md) · [العربية](README.md)
+- [English documentation](README.md) · [العربية](README.ar.md)
 - [Template compatibility](docs/COMPATIBILITY.md)
 - [CLI and project files](docs/PROJECT-CLI.md)
 - [Plugin SDK](docs/PLUGIN-SDK.md)
