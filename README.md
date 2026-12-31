@@ -37,6 +37,10 @@ A local, independent development environment for Blogger XML themes. Preview, cu
 
 4. Open http://127.0.0.1:4173/ and choose Studio or Preview. The default mode is offline and loopback-only. On Termux, the same command and address work from your phone's browser.
 
+### Develop from an Android phone
+
+[**RawanIDE**](https://github.com/elhizazi1/RawanIDE) is a convenient companion for editing the project, running Studio through its Termux integration, and viewing the local server in the built-in live preview. [Download RawanIDE for Android](https://github.com/elhizazi1/RawanIDE/releases). Configure Node.js in your Termux environment first; for Google account authorization, use the system browser. RawanIDE is optional: any compatible terminal and browser work.
+
 A fresh installation provides the white starter and five original Studio gallery themes inspired by common Blogger families. It includes ten fictional, bilingual demonstration articles and local SVG images. You can explore a demo before importing your own authorized XML template. Third-party commercial themes are not distributed.
 
 Stop the server with Ctrl+C. If port 4173 is already in use, select another port, for example `PORT=4180 npm start` on Bash or `$env:PORT=4180; npm start` in PowerShell.
@@ -58,6 +62,10 @@ Stop the server with Ctrl+C. If port 4173 is already in use, select another port
 - Use developer tools for local SEO and performance estimates, modular theme builds, and isolated local plugins. Import and manage ZIP/folder packages using the [Plugin SDK v1](docs/PLUGIN-SDK.md).
 
 The Arabic and English interface and preview language settings are independent. Imported content is not silently translated or overwritten when a template is switched.
+
+## Community language packs
+
+Open **Settings → Language packs** to download the complete translation template. Translate each of the 1,141 keys, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
 
 The live XML editor offers optional local syntax highlighting for XML and explicit CSS/JavaScript regions, and supports literal, case-sensitive search for tags and text, selects exact matches with previous/next navigation and a match counter, and retains the go-to-line, word wrap and font-size controls. Highlighting is limited to the visible area and nearby lines for responsive scrolling on large themes. Search and highlighting never modify the XML.
 

@@ -250,6 +250,14 @@ pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow:auto;overflow-wr
 #details .json-key{color:var(--accent-strong);font-weight:650}
 #details .json-value{color:var(--ok)}
 #details .json-literal{color:var(--warn);font-weight:600}
+/* Compact validation summary follows the Studio card palette and logical direction. */
+.language-pack-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px}
+.language-pack-counts>div{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line);background:var(--surface-2);border-radius:6px;min-width:0}
+.language-pack-counts strong{font-size:15px}
+#language-pack-list .btn-flow{align-items:center;border:1px solid var(--line);border-radius:6px;padding:8px;gap:6px}
+#language-pack-list .btn{min-height:36px;padding:6px 8px;font-size:12px}
+#language-pack-report h3{font-size:14px;margin:0}
+#language-pack-report summary{cursor:pointer}
 /* Equal columns for inputs and results, independent of the interface language. */
 #feed-options{border:0;padding:0;margin:0;min-inline-size:0}
 .feed-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:clamp(8px,2vw,14px)}
@@ -1349,7 +1357,7 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 <header class="top"><div class="top-in">
 <div class="brand"><span class="logo"><svg class="ic" aria-hidden="true"><use href="#i-logo"/></svg></span><div><h1>Blogger Local Studio</h1><small>بيئة تطوير قوالب Blogger المحلية</small></div></div>
 <div class="header-tools"><span class="live" id="live" data-state="" role="status"><span class="dot" aria-hidden="true"></span><span class="live-text">جارٍ الاتصال</span></span>
-<span class="lang-wrap"><span class="lang-face" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg><span class="lang-label" id="lang-label"></span></span><select id="lang-select" class="lang-select" aria-label="Language" title="Language"></select></span><button type="button" class="icon-btn" id="theme-toggle" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي"><svg class="ic t-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ic t-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+<span class="lang-wrap"><span class="lang-face" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg><span class="lang-label" id="lang-label" data-no-i18n></span></span><select id="lang-select" class="lang-select" aria-label="اللغة" title="اللغة"></select></span><button type="button" class="icon-btn" id="theme-toggle" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي"><svg class="ic t-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ic t-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
 </div></div></header>
 
 <main>
@@ -1427,6 +1435,33 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 <div><label for="preview-language">لغة معاينة القالب والمقالات</label><select id="preview-language" aria-describedby="preview-language-help"><option value="">لغة المدونة الأصلية</option><option value="ar" lang="ar" dir="rtl" data-no-i18n>العربية (RTL)</option><option value="en" lang="en" dir="ltr" data-no-i18n>English (LTR)</option></select></div>
 </div>
 <p class="lead" id="preview-language-help">اختيار المعاينة مستقل عن الواجهة. المقالات النموذجية متوفرة باللغتين، ولا تتغير ملفاتك أو نصوصك الخاصة.</p>
+<div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>حزم اللغات</h2></div>
+<p class="lead">نزّل نموذج JSON الكامل، وأكمل الترجمات مستعيناً بالنصوص الإنجليزية المرجعية، ثم استورده للتحقق منه وتثبيته. لا تتغير قوالب المدونة أو محتواها.</p>
+<div class="actionbar two-col">
+<button id="language-pack-template" type="button" class="btn">تنزيل نموذج الترجمة</button>
+<button id="language-pack-choose" type="button" class="btn primary">استيراد حزمة لغة</button>
+<input id="language-pack-file" type="file" accept=".json,application/json" hidden>
+</div>
+<div id="language-pack-report" hidden style="margin-block:12px">
+<div class="panel-head"><h3>نتيجة التحقق</h3><strong id="language-pack-completeness" data-no-i18n></strong></div>
+<p id="language-pack-meta" data-no-i18n></p>
+<div class="language-pack-counts">
+<div><label>المفاتيح المفقودة</label><strong id="language-pack-missing" data-no-i18n></strong></div>
+<div><label>المفاتيح غير الصالحة</label><strong id="language-pack-invalid" data-no-i18n></strong></div>
+<div><label>المفاتيح غير المعروفة</label><strong id="language-pack-unknown" data-no-i18n></strong></div>
+<div><label>مطابقة للنص الإنجليزي</label><strong id="language-pack-unchanged" data-no-i18n></strong></div>
+</div>
+<p class="lead">تطابق النص الإنجليزي لا يعني بالضرورة خطأً، ولا يمكن للتحقق الآلي ضمان دقة الترجمة.</p>
+<details id="language-pack-details" hidden><summary>تفاصيل التحقق</summary><pre id="language-pack-keys" data-no-i18n style="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" dir="ltr"></pre></details>
+<div class="actionbar two-col">
+<button id="language-pack-cancel" type="button" class="btn">إلغاء</button>
+<button id="language-pack-install" type="button" class="btn primary" disabled>تثبيت واستخدام اللغة</button>
+</div>
+</div>
+<h3>حزم اللغات المثبتة</h3>
+<p id="language-pack-storage" class="lead" role="status"></p>
+<div id="language-pack-list" class="grid" style="margin-block:8px"></div>
+
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>إعدادات المدونة</h2></div>
 <p class="lead">تُحفظ التغييرات في <code>fixtures/data/blog.json</code> وتنعكس في المعاينة.</p>
 <div class="grid">
@@ -2502,8 +2537,69 @@ function loadStudioExtras(){
 }
 if(window.StudioI18n)StudioI18n.ready.then(i=>{
   const selectors=[byId('lang-select'),byId('settings-ui-language')];
-  if(i.languages.length){selectors.forEach(sel=>i.mount(sel));i.onChange(code=>selectors.forEach(sel=>{sel.value=code;}));}
+  if(i.languages.length){selectors.forEach(sel=>i.mount(sel));i.onChange(code=>{selectors.forEach(sel=>{sel.value=code;});syncLang();});}
   else selectors.forEach(sel=>{sel.disabled=true;});
   const nativeConfirm=window.confirm.bind(window);window.confirm=m=>nativeConfirm(i.t(m));
+  const packFile=byId('language-pack-file'),reportBox=byId('language-pack-report'),
+    installBtn=byId('language-pack-install'),packList=byId('language-pack-list');
+  let candidate=null,packBusy=false,packRead=0,packNotice=null;
+  const packControls=['language-pack-template','language-pack-choose','language-pack-cancel','language-pack-install'];
+  function lockPacks(busy){packBusy=busy;for(const id of packControls)byId(id).disabled=busy||id==='language-pack-install'&&!candidate;}
+  function packText(id,source){byId(id).textContent=source;}
+  async function downloadPack(path,filename){
+    const value=await api(path),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');
+    a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function refreshPacks(){
+    const value=await api('language-packs');
+    packText('language-pack-storage',({user:'تُحفظ الحزم في حساب المستخدم المحلي وتشترك فيها جميع المشاريع.',project:'تُحفظ الحزم في المشروع الحالي لأن مجلد المستخدم الخاص غير متاح.',unavailable:'تخزين حزم اللغات غير متاح.'})[value.scope]||'');
+    packList.replaceChildren();
+    if(!value.packs.length){const empty=document.createElement('p');empty.className='lead';empty.textContent='لا توجد حزم مثبتة.';packList.append(empty);}
+    for(const pack of value.packs){
+      const row=document.createElement('div');row.className='btn-flow';
+      const label=document.createElement('span');label.setAttribute('data-no-i18n','');label.dir='auto';label.style.flex='1';label.style.overflowWrap='anywhere';label.textContent=pack.nativeName+' ('+pack.code+') — '+pack.valid+'/'+pack.total;
+      const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='إزالة';remove.addEventListener('click',async()=>{
+        if(packBusy||!confirm('هل تريد إزالة حزمة اللغة هذه؟'))return;
+        lockPacks(true);try{await api('language-packs/remove','POST',{code:pack.code,confirmed:true});await i.refreshLanguages();await refreshPacks();feedback('تمت إزالة حزمة اللغة.','ok');}
+        catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
+      });
+      row.append(label);
+      if(!pack.complete){const badge=document.createElement('span');badge.className='lead';badge.textContent='تحتاج الحزمة إلى تحديث';row.append(badge);}
+      const download=document.createElement('button');download.type='button';download.className='btn';download.textContent='تنزيل حزمة اللغة';
+      download.addEventListener('click',async()=>{if(packBusy)return;lockPacks(true);try{await downloadPack('language-packs/export?code='+encodeURIComponent(pack.code),'bls-language-'+pack.code+'.json');}catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}});
+      row.append(download,remove);packList.append(row);
+    }
+    i.apply(packList);i.apply(byId('language-pack-storage'));
+  }
+  byId('language-pack-template').addEventListener('click',async()=>{
+    if(packBusy)return;lockPacks(true);
+    try{await downloadPack('language-packs/template','bls-language-template.json');}catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
+  });
+  byId('language-pack-choose').addEventListener('click',()=>{packFile.value='';packFile.click();});
+  byId('language-pack-cancel').addEventListener('click',()=>{candidate=null;packRead++;packNotice?.close();packNotice=null;reportBox.hidden=true;installBtn.disabled=true;});
+  packFile.addEventListener('change',async()=>{
+    const file=packFile.files?.[0];if(!file||packBusy)return;
+    const serial=++packRead;candidate=null;reportBox.hidden=true;packNotice?.close();packNotice=null;lockPacks(true);
+    try{
+      if(file.size>2*1024*1024)throw Error('Language pack exceeds the size limit.');
+      let pack;try{pack=JSON.parse(await file.text());}catch{throw Error('Invalid JSON language pack.');}
+      const result=await api('language-packs/inspect','POST',{pack});
+      if(serial!==packRead)return;
+      packText('language-pack-completeness',result.valid+'/'+result.total+' ('+Math.floor(result.total?result.valid/result.total*100:0)+'%)');
+      packText('language-pack-meta',[result.meta.nativeName,result.meta.code].filter(Boolean).join(' · '));
+      for(const kind of ['missing','invalid','unknown','unchanged'])packText('language-pack-'+kind,String(result[kind].length));
+      const keys=[...result.issues,...result.missing,...result.invalid,...result.unknown];
+      packText('language-pack-keys',keys.join('\n'));byId('language-pack-details').hidden=!keys.length;reportBox.hidden=false;
+      if(result.ok)candidate=pack;else packNotice=feedback('حزمة اللغة غير مكتملة أو غير صالحة.','error');
+    }catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
+  });
+  installBtn.addEventListener('click',async()=>{
+    if(!candidate||packBusy||!confirm('هل تريد تثبيت حزمة اللغة وتغيير لغة الواجهة؟'))return;
+    lockPacks(true);
+    try{const result=await api('language-packs/install','POST',{pack:candidate,confirmed:true});candidate=null;reportBox.hidden=true;await i.refreshLanguages();await i.setLanguage(result.meta.code);await refreshPacks();feedback('تم تثبيت حزمة اللغة.','ok');}
+    catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
+  });
+  refreshPacks().catch(e=>feedback(i.errorSource(e.message),'error'));
+
 });
 </script></body></html>

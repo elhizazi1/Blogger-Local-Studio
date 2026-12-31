@@ -18,6 +18,8 @@ Download the tarball from [GitHub Releases](https://github.com/elhizazi1/Blogger
 
 For users who already use GitHub Packages, configure the `@elhizazi1` scope for `https://npm.pkg.github.com`, authenticate with a classic personal access token that has `read:packages`, and install `@elhizazi1/blogger-local-studio@1.0.0`. Do not paste your token into a shared project or repository. Follow [GitHub’s npm registry instructions](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry). The direct release tarball is recommended for anonymous installation.
 
+For an integrated Android workspace, [RawanIDE](https://github.com/elhizazi1/RawanIDE/releases) combines project editing, a Termux-assisted terminal and local browser previews. Install Node.js in Termux and run Studio from your chosen project. Use the system browser for Google authorization.
+
 ## Existing theme
 
 Open a project folder containing a Blogger XML file. Start:

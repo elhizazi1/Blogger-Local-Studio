@@ -15,6 +15,7 @@
 .bls-workspaces/
 .bls-auth/
 .bls-studio/
+.bls-locales/
 .env
 .env.*
 node_modules/

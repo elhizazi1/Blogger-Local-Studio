@@ -6,6 +6,7 @@ import { resolve, dirname, basename } from 'node:path';
 import { createPageScope } from '../../mock-data/src/index.js';
 import { vendorAsset } from '../../blogger-runtime/src/vendor-assets.js';
 import { renderTemplate, createTemplateRenderer } from '../../blogger-runtime/src/index.js';
+import { createLanguagePackStore } from './language-packs.js';
 import { adminBarClient } from './admin-bar.js';
 import { analyzeLayout, applyLayout, addWidget, deleteWidget, duplicateWidget, renderLayoutCanvas, revisionOf, LayoutError } from './layout.js';
 import { renderLocalFeed } from './feeds.js';
@@ -186,6 +187,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   const historyDir = resolve(root, '.bls-history');
   const workspacesDir = resolve(root, '.bls-workspaces');
   const authDir = authDirectory===null?null:resolve(authDirectory);
+  const languagePacks=await createLanguagePackStore({root,engineRoot,authDirectory:authDir,listBuiltins:listLocales});
   const pendingOAuth = new Map();
   let blogCacheToken=null;
   const blogMetadata=new Map(),blogStatsCache=new Map(),blogStatsPending=new Map(),blogLabelsCache=new Map(),blogLabelsPending=new Map();
@@ -396,16 +398,14 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       } catch { response.writeHead(404); response.end('Bundled library not available'); }
       return;
     }
-    if (url.pathname === '/__studio/api/locales') {
-      try { sendJSON(response, 200, await listLocales(engineRoot),localeHeaders); } catch { sendJSON(response, 500, { error: 'Could not read locales' }); }
+    if (url.pathname === '/__studio/api/locales' && request.method==='GET') {
+      try { sendJSON(response, 200, await languagePacks.catalog(),localeHeaders); } catch { sendJSON(response, 500, { error: 'Could not read locales' }); }
       return;
     }
     const localeFile = /^\/__studio\/locales\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)\.json$/.exec(url.pathname);
-    if (localeFile) {
+    if (localeFile && request.method==='GET') {
       try {
-        const known = (await listLocales(engineRoot)).languages.some(language => language.code === localeFile[1]);
-        if (!known) throw new Error('unknown');
-        sendJSON(response, 200, JSON.parse(await readFile(resolve(engineRoot, 'locales', `${localeFile[1]}.json`), 'utf8')),localeHeaders);
+        sendJSON(response,200,await languagePacks.locale(localeFile[1]),localeHeaders);
       } catch { sendJSON(response, 404, { error: 'Unknown language' }); }
       return;
     }
@@ -450,6 +450,20 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       if(url.pathname.startsWith('/__studio/api/blogger/')&&!localHost){sendJSON(response,403,{error:'Blogger account features require local loopback access.'});return;}
       if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) { sendJSON(response, 405, { error: 'Method not allowed' }); return; }
       try {
+        if(url.pathname.startsWith('/__studio/api/language-packs')){
+          if(!localHost){sendJSON(response,403,{error:'Language pack management requires local loopback access.'});return;}
+          const suffix=url.pathname.slice('/__studio/api/language-packs'.length);
+          if(suffix===''&&request.method==='GET'){sendJSON(response,200,await languagePacks.list());return;}
+          if(suffix==='/export'&&request.method==='GET'){sendJSON(response,200,await languagePacks.exported(url.searchParams.get('code')));return;}
+          if(suffix==='/template'&&request.method==='GET'){sendJSON(response,200,await languagePacks.template());return;}
+          if(['/inspect','/install','/remove'].includes(suffix)&&request.method==='POST'){
+            if(!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||'')){sendJSON(response,415,{error:'Language packs require JSON.'});return;}
+            const input=await readBody(request);
+            const result=suffix==='/inspect'?await languagePacks.inspect(input?.pack):suffix==='/install'?await languagePacks.install(input?.pack,input?.confirmed):await languagePacks.remove(input?.code,input?.confirmed);
+            sendJSON(response,200,result);return;
+          }
+          sendJSON(response,405,{error:'Method not allowed'});return;
+        }
         if (url.pathname === '/__studio/api/resources' && request.method === 'GET') {
           const base=loopback(hostHeader);
           const page=parsePreviewPath(url.searchParams.get('path')||'/',base);

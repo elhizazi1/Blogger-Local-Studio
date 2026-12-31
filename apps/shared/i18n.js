@@ -21,6 +21,7 @@
   var observers = [];
   var observedRoots = new Set();
   var listeners = [];
+  var mountedSelectors = new Set();
   var requestSerial = 0;
   var diagnosticReverse = Object.create(null);
   var diagnosticPrefixes = [];
@@ -311,9 +312,19 @@
       if (persist !== false) writeStore(code);
       if (!manual) { applyDocument(); walk(document); }
       else observedRoots.forEach(function (root) { walk(root); });
+      mountedSelectors.forEach(function(select){select.value=code;});
       listeners.forEach(function (fn) { try { fn(code); } catch (e) { /* ignore */ } });
       return true;
     });
+  }
+
+  function fillSelector(select) {
+    select.replaceChildren.apply(select,state.languages.map(function(l){
+      var option=document.createElement('option');
+      option.value=l.code;option.textContent=l.nativeName||l.name||l.code;
+      option.setAttribute('data-no-i18n','');option.setAttribute('lang',l.code);option.setAttribute('dir',l.dir==='rtl'?'rtl':'ltr');return option;
+    }));
+    select.disabled=!state.languages.length;select.value=state.code;
   }
 
   var api = {
@@ -330,16 +341,21 @@
     get language() { return state.code; },
     get dir() { return state.dir === 'rtl' ? 'rtl' : 'ltr'; },
     get languages() { return state.languages.slice(); },
-    // Fills a <select> with the available languages and keeps it in sync.
+    refreshLanguages: function () {
+      return getJSON('/__studio/api/locales').then(function(info){
+        state.languages=info.languages||[];
+        mountedSelectors.forEach(fillSelector);
+        if(!state.languages.some(function(l){return l.code===state.code;}))return setLanguage('en');
+        return true;
+      });
+    },
+    // Mount once, then refresh the available options when a language pack changes.
     mount: function (select) {
-      select.setAttribute('data-no-i18n', '');
-      select.replaceChildren.apply(select, state.languages.map(function (l) {
-        var option = document.createElement('option');
-        option.value = l.code; option.textContent = l.nativeName || l.name || l.code;
-        return option;
-      }));
-      select.value = state.code;
-      select.addEventListener('change', function () { setLanguage(select.value).catch(function () { select.value = state.code; }); });
+      if(!mountedSelectors.has(select)){
+        mountedSelectors.add(select);
+        select.addEventListener('change', function () { setLanguage(select.value).catch(function () { select.value = state.code; }); });
+      }
+      fillSelector(select);
     }
   };
 
