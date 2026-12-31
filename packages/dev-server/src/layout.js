@@ -454,7 +454,19 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   // A narrowly scoped gesture bridge handles fullscreen pan/pinch and the
   // remaining vertical movement near a normal layout boundary. Coordinates reported
   // by screenX/Y are stable while the parent scales the frame.
-  let expanded=false,scale=1,touch=null,suppressClickUntil=0;
+  let expanded=false,scale=1,touch=null,suppressClickUntil=0,lastDirectTap=null;
+  // Resolve the real control first. Card text is also a convenient touch target
+  // for the visible Move control, without changing the card's visual geometry.
+  const actionAt=(target,allowContent=false)=>{
+    const element=target?.nodeType===1?target:target?.parentElement;
+    const direct=element?.closest('button[data-bls-action]');
+    if(direct)return direct;
+    if(!allowContent)return null;
+    const content=element?.closest('.widget-content');
+    const move=content?.closest('[data-bls-widget]')?.querySelector('button[data-bls-action="move"]');
+    return move&&!move.hidden&&!move.disabled?move:null;
+  };
+  const usable=button=>Boolean(button?.isConnected&&!button.disabled&&!button.hidden);
   const gesture=(action,values)=>parent.postMessage({channel:'bls-layout-gesture',nonce,revision,action,...values},parentOrigin);
   const touchDistance=(a,b)=>Math.hypot(a.screenX-b.screenX,a.screenY-b.screenY);
   const setTouch=list=>{
@@ -473,6 +485,15 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   addEventListener('touchstart',event=>{
     if(!expanded&&event.touches.length!==1){touch=null;return;}
     setTouch(event.touches);
+    if(event.touches.length===1&&touch?.kind==='single'){
+      const button=actionAt(event.target,true);
+      if(usable(button)){
+        touch.button=button;touch.startX=event.touches[0].screenX;touch.startY=event.touches[0].screenY;
+        // A fresh finger-down is a new gesture, not the ghost click left over
+        // from a previous drag/pinch. Do not discard a deliberate quick tap.
+        suppressClickUntil=0;
+      }
+    }
     if(expanded&&event.touches.length>=2){event.preventDefault();suppressClickUntil=performance.now()+600;}
   },{passive:false});
   addEventListener('touchmove',event=>{
@@ -489,7 +510,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       if(!touch.normal){
         if(Math.hypot(dx,dy)<5)return;
         const remaining=dy<0?scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop:scroller.scrollTop;
-        if(Math.abs(dy)<=Math.abs(dx)||remaining<=1||remaining>Math.min(innerHeight*.65,160/scale)||!event.cancelable){touch.normal='native';return;}
+        if(Math.abs(dy)<=Math.abs(dx)||remaining<=1||remaining>Math.min(innerHeight*.65,160/scale)||!event.cancelable){touch.normal='native';touch.moved=true;return;}
         touch.normal='manual';
       }
       if(!event.cancelable)return;
@@ -514,7 +535,22 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       if(touch.moved||Math.hypot(dx,dy)>4){event.preventDefault();touch.moved=true;touch.x=a.screenX;touch.y=a.screenY;gesture('pan',{dx});window.scrollBy(0,-dy/scale);suppressClickUntil=performance.now()+350;}
     }
   },{passive:false});
-  const endTouch=event=>{if(expanded&&(touch?.kind==='pinch'||touch?.moved)||!expanded&&touch?.normal==='manual'){if(event.cancelable)event.preventDefault();suppressClickUntil=performance.now()+350;}if(expanded)setTouch(event.touches);else touch=null;};
+  const endTouch=event=>{
+    const current=touch;
+    // Android WebViews can drop synthesized clicks after scrolling a scaled
+    // iframe. Activate a clean, stationary single-finger tap on touchend;
+    // never activate a swipe, pinch, cancel, or a different/disabled control.
+    const changed=event.changedTouches?.[0];
+    const cleanTap=event.type==='touchend'&&event.touches.length===0&&event.changedTouches.length===1&&current?.kind==='single'&&!current.moved&&!current.normal&&usable(current.button)&&changed&&Math.hypot(changed.screenX-current.startX,changed.screenY-current.startY)<=5;
+    if(cleanTap){
+      if(event.cancelable)event.preventDefault();
+      lastDirectTap={button:current.button,at:performance.now()};
+      send(current.button.dataset.blsAction,current.button.dataset.blsId);
+      touch=null;return;
+    }
+    if(expanded&&(current?.kind==='pinch'||current?.moved)||!expanded&&current?.normal==='manual'){if(event.cancelable)event.preventDefault();suppressClickUntil=performance.now()+350;}
+    if(expanded)setTouch(event.touches);else touch=null;
+  };
   addEventListener('touchend',endTouch,{passive:false});addEventListener('touchcancel',endTouch,{passive:false});
   addEventListener('wheel',event=>{
     if(!expanded||!event.ctrlKey)return;event.preventDefault();
@@ -522,9 +558,14 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   },{passive:false});
   const send=(action,id)=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id},parentOrigin);
   document.addEventListener('click',event=>{
-    const button=event.target.closest('button[data-bls-action]');
-    if(performance.now()<suppressClickUntil){event.preventDefault();return;}
-    if(button&&!button.disabled)send(button.dataset.blsAction,button.dataset.blsId);
+    const button=actionAt(event.target);
+    if(!usable(button))return;
+    const now=performance.now();
+    // Only suppress the synthesized duplicate of a direct finger tap, not
+    // keyboard activation or the next independent clean touch gesture.
+    const duplicate=lastDirectTap?.button===button&&now-lastDirectTap.at<650&&event.sourceCapabilities?.firesTouchEvents!==false;
+    if(duplicate||(event.detail!==0&&now<suppressClickUntil)){event.preventDefault();return;}
+    send(button.dataset.blsAction,button.dataset.blsId);
   });
   addEventListener('message',event=>{
     const msg=event.data;

@@ -163,3 +163,14 @@ test('visual move lives with eye and pencil, while mixed labels keep physical UI
   assert.match(html,/\.bls-sec-inner\[dir=rtl\] \.bls-wt strong\{text-align:right!important\}/);
   assert.match(html,/\.bls-sec-inner\[dir=ltr\] \.bls-wt strong\{text-align:left!important\}/);
 });
+
+test('a clean new touch activate move without waiting for a previous gesture suppression timeout',()=>{
+  const html=renderLayoutCanvas(THEME_WITH_TEMPLATE_SKIN,{bridge:{nonce:'123456789012345678901234567890ab',scriptNonce:'12345678-1234-1234-1234-123456789abc',origin:'http://127.0.0.1:4173'}});
+  assert.match(html,/actionAt\(event.target,true\)/);
+  assert.match(html,/touch\.button=button;touch\.startX=event.touches\[0\]\.screenX/);
+  assert.match(html,/event.type==='touchend'&&event.touches.length===0/);
+  assert.match(html,/!current.moved&&!current.normal&&usable\(current.button\)/);
+  assert.match(html,/send\(current.button.dataset.blsAction,current.button.dataset.blsId\)/);
+  assert.match(html,/lastDirectTap=\{button:current.button,at:performance.now\(\)\}/);
+  assert.match(html,/duplicate\|\|\(event.detail!==0&&now<suppressClickUntil\)/);
+});
