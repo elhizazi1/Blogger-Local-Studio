@@ -53,3 +53,8 @@ test('pencil dialog is compact without shrinking the add-widget catalog',()=>{
   assert.match(html,/widgetModal\.mode='catalog';widgetModal\.widget=null;addDialog\.dataset\.mode='catalog'/);
   assert.match(html,/delete addDialog\.dataset\.mode/);
 });
+
+test('mixed-direction widget rows keep the interface alignment, not the text direction',()=>{
+  assert.match(html,/html\[dir="rtl"\] \.widget-link-summary\{text-align:right\}/);
+  assert.match(html,/\.widget-link-summary strong,\.widget-link-summary small\{text-align:inherit\}/);
+});
