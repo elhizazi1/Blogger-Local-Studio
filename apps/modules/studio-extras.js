@@ -57,12 +57,15 @@ async function api(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store'
   });
-  const data = await res.json();
+  let data;
+  try{data=await res.json();}catch(error){if(res.status!==404)throw error;data={error:'Unknown API route'};}
   if (!res.ok) {
-    const err = new Error(data.error || `HTTP ${res.status}`);
+    const message=window.StudioI18n?.apiErrorMessage?.(method,path,res.status,data?.error,data?.code)||data?.error||`HTTP ${res.status}`;
+    const err = new Error(message);
     err.status = res.status;
-    err.issue = data.issue;
-    err.location = data.location || data.issue?.location;
+    err.code=data?.code;
+    err.issue = data?.issue;
+    err.location = data?.location || data?.issue?.location;
     throw err;
   }
   return data;
@@ -954,7 +957,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       if(openBlogsAfterLogin&&s.connected&&!s.offline){openBlogsAfterLogin=false;await loadBloggerBlogs();}
       return s;
     } catch (e) {
-      bBadge.textContent = e.message;
+      bBadge.textContent = diagnosticSource(e.message);
       bBadge.setAttribute('data-tone', 'error');
       statBlogger.set('خطأ', 'warn');
     }
@@ -1381,7 +1384,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       if(remoteNextToken)bDetailWrap.append(el('button',{type:'button',class:'btn blogger-more',text:'عرض المزيد',on:{click:()=>showRemotePage(blog,kind,true)}}));
       if(!remoteMutationBusy)blogReadToast=say(t('تم جلب البيانات:')+' '+remoteItems.length);
     }catch(e){
-      if(serial===remoteRequestSerial&&selectedBlog?.id===blog.id){if(append)bDetailWrap.querySelector('.blogger-loading')?.remove();else bDetailWrap.replaceChildren();bDetailWrap.append(el('p',{class:'tools-note blogger-load-error',rawText:e.message}),el('button',{type:'button',class:'btn blogger-more',text:'إعادة المحاولة',on:{click:()=>showRemotePage(blog,kind,append)}}));blogReadToast=remoteNotice(e.message,'error');}
+      if(serial===remoteRequestSerial&&selectedBlog?.id===blog.id){if(append)bDetailWrap.querySelector('.blogger-loading')?.remove();else bDetailWrap.replaceChildren();bDetailWrap.append(el('p',{class:'tools-note blogger-load-error',text:diagnosticSource(e.message)}),el('button',{type:'button',class:'btn blogger-more',text:'إعادة المحاولة',on:{click:()=>showRemotePage(blog,kind,append)}}));blogReadToast=remoteNotice(e.message,'error');}
     }finally{if(serial===remoteRequestSerial)bDetailWrap.setAttribute('aria-busy','false');
     }
   };
@@ -1487,7 +1490,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
         matches.hidden=count!==0;
       });
       blogReadToast=say(t('تم جلب المدونات:')+' '+blogMetaList.length);
-    }catch(e){if(generation===blogListGeneration){bBlogsWrap.replaceChildren(el('p',{class:'tools-note',rawText:e.message}),el('button',{type:'button',class:'btn',text:'إعادة المحاولة',on:{click:loadBloggerBlogs}}));say(e.message,'error');}}
+    }catch(e){if(generation===blogListGeneration){bBlogsWrap.replaceChildren(el('p',{class:'tools-note',text:diagnosticSource(e.message)}),el('button',{type:'button',class:'btn',text:'إعادة المحاولة',on:{click:loadBloggerBlogs}}));say(e.message,'error');}}
     finally{if(generation===blogListGeneration){bBlogsWrap.setAttribute('aria-busy','false');if(fetchButton)fetchButton.disabled=false;}}
   };
   const importUrl = el('input', { type: 'url', placeholder: 'https://yourblog.blogspot.com', dir: 'ltr' });

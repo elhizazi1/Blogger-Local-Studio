@@ -65,7 +65,7 @@ The Arabic and English interface and preview language settings are independent. 
 
 ## Community language packs
 
-Open **Settings → Language packs** to download the complete translation template. Translate each of the 1,141 keys, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
+Open **Settings → Language packs** to download the complete translation template. Translate each of the 1,154 keys, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
 
 The live XML editor offers optional local syntax highlighting for XML and explicit CSS/JavaScript regions, and supports literal, case-sensitive search for tags and text, selects exact matches with previous/next navigation and a match counter, and retains the go-to-line, word wrap and font-size controls. Highlighting is limited to the visible area and nearby lines for responsive scrolling on large themes. Search and highlighting never modify the XML.
 

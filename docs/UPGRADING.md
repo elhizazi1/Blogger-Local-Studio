@@ -15,6 +15,8 @@ The Studio engine is updated independently of the project. Do not replace or res
 
 For a fresh installation, extract the archive into an empty directory and run `npm start`. For an existing installation, stop the server and back up the whole working directory before copying updated source files. Do not remove the runtime data directories (including fixtures/data/, fixtures/templates/, .bls-*/, plugins/, plugin-library/ or exports/), and do not commit them to a public repository.
 
+Do not extract or copy a new release over a running server: the browser can load updated HTML and scripts while the old Node.js process still exposes the old API. If a new feature reports an unknown API route, stop the running engine, start from the correct updated installation, and reopen the Studio at the displayed address. This does not require deleting project data or signing out.
+
 Prefer the global bls CLI if you want to keep the engine separate from your working projects. Keep OAuth configuration and tokens private. The source ZIP startup now uses the same private account directory as the installed CLI. Existing project-local .bls-auth/ files are not copied or deleted automatically. Reauthorize using your own Google account from the system browser, and keep any old account files private (they can be removed manually after confirming the new sign-in). Never share credentials or a working state backup.
 
 ## Plugin updates
@@ -23,7 +25,7 @@ A plugin ZIP is distinct from an installed plugin. Keeping a ZIP in the library 
 
 ## بالعربية
 
-- أوقف المحرّك أولاً، واحتفظ بنسخة احتياطية خاصة لمجلد العمل.
+- أوقف المحرّك أولاً، واحتفظ بنسخة احتياطية خاصة لمجلد العمل. لا تنسخ إصداراً جديداً أثناء تشغيل المحرّك: قد تظهر واجهة جديدة مرتبطة بخادم قديم. عند ظهور مسار API غير معروف بعد الترقية، أوقف الخادم وشغّله من النسخة الجديدة ثم افتح العنوان المعروض من جديد، دون حذف بيانات المشروع أو تسجيل الخروج.
 - إذا ثبّت Studio بحزمة bls، ثبّت الحزمة الجديدة ثم شغّل Studio من مجلد المشروع نفسه؛ لا تستبدل XML النشط أو مجلد الحالة .bls/.
 - إذا كنت تستعمل ZIP المصدر مباشرة، احفظ القالب والبيانات المحلية والخزانة والإضافات المثبتة قبل نسخ ملفات المحرّك الجديدة. لا تحذف ملفات العمل أو تشارك بيانات الدخول والنسخ الخاصة.
 - تُحدّث الإضافات بشكل صريح: أزل النسخة المثبتة ثم ثبّت النسخة الجديدة وراجع صلاحياتها. لا يؤدي حذف الإضافة المثبتة إلى حذف ZIP المحفوظ في الخزانة.

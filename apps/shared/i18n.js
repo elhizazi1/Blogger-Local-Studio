@@ -64,6 +64,7 @@
       if (!(index % 2)) return escapeRegex(part);
       var key = part.slice(1, -1); keys.push(key);
       if (id === 'apiError.importIncomplete') return key === '0' ? '([A-Za-z][A-Za-z0-9_-]{0,40})' : '([\\s\\S]{1,2000}?)';
+      if (id === 'apiError.routeUnavailable') return '((?:GET|POST|PUT|DELETE|HEAD|REQUEST) /__studio/api/[A-Za-z0-9_:/.-]{1,180})';
       return '([-+]?\\d+(?:[.,]\\d+)?|mobile|desktop)';
     }).join('') + '$';
     return {id:id, pattern:new RegExp(pattern), keys:keys};
@@ -144,6 +145,27 @@
       if (message.indexOf(prefix.text) === 0) return state.source[prefix.id] + message.slice(prefix.text.length);
     }
     return message;
+  }
+
+  // A running server may still use the previous route table after its files
+  // were replaced. Keep the actual missing API visible, but never include
+  // query strings, request bodies, OAuth codes/tokens, or resource identities.
+  function apiErrorMessage(method,path,status,error,code) {
+    var message=typeof error==='string'&&error?error:'HTTP '+status;
+    if(status!==404||(message!=='Unknown API route'&&code!=='BLS_UNKNOWN_API_ROUTE'))return message;
+    var parts=String(path||'').split(/[?#]/,1)[0].replace(/^\/?__studio\/api\//,'').replace(/^\//,'').split('/');
+    if(parts[0]==='blogger'&&parts[1]==='blogs'&&parts.length>2){
+      parts[2]=':blog';
+      if(parts.length>4)parts[4]=':item';
+    }
+    if(/^(posts|pages|comments)$/.test(parts[0])&&parts.length>1)parts[1]=':item';
+    if(parts[0]==='plugins'&&parts.length>1&&!/^(snapshot|import|example\.zip)$/.test(parts[1]))parts[1]=':plugin';
+    if(parts[0]==='plugin-library'&&parts.length>1&&!/^(revision|import|backup\.zip)$/.test(parts[1]))parts[1]=':archive';
+    if(parts[0]==='workspaces'&&parts.length>1&&parts[1]!=='switch')parts[1]=':workspace';
+    var route=parts.map(function(part){return /^[a-zA-Z0-9_:-][a-zA-Z0-9_:.\-]{0,63}$/.test(part)?part:':value';}).join('/').slice(0,180);
+    var verb=String(method||'').toUpperCase();
+    if(!/^(GET|POST|PUT|DELETE|HEAD)$/.test(verb))verb='REQUEST';
+    return 'Studio API route is unavailable ('+verb+' /__studio/api/'+route+'). Stop the current server, start Studio from the matching release folder, then reload the page.';
   }
 
   function tr(text) {
@@ -334,6 +356,7 @@
     sourceText: sourceText,
     errorSource: errorSource,
     error: function(text){ return tr(errorSource(text)); },
+    apiErrorMessage: apiErrorMessage,
     apply: walk,
     observe: observe,
     setLanguage: setLanguage,

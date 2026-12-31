@@ -1732,6 +1732,7 @@ details>summary:hover>.studio-disclosure{border-color:var(--accent)}
 
 const frame=document.querySelector('#preview'),details=document.querySelector('#details'),status=document.querySelector('#status'),field=document.querySelector('#path'),open=document.querySelector('#open'),stage=document.querySelector('#stage');let current='/',serial=0,loadTimer=0,frameSize=window.matchMedia('(max-width:720px)').matches?'390px':'100%';
 const workspaceNav=document.querySelector('.tabs'), moreButton=document.querySelector('#mobile-more');
+let loadLanguagePackPanel=null;
 function setMore(expanded){workspaceNav.classList.toggle('more-open',expanded);moreButton.setAttribute('aria-expanded',String(expanded));}
 function activateTab(tab){
   workspaceNav.dataset.secondaryActive=String(['posts','settings','inspector','templates','feeds','resources','tools'].includes(tab));
@@ -1741,6 +1742,7 @@ function activateTab(tab){
   if(tab==='feeds')queueMicrotask(loadFeedInspector);
   if(tab==='resources')queueMicrotask(loadResourceInspector);
   if(tab==='tools')queueMicrotask(loadStudioExtras);
+  if(tab==='settings')queueMicrotask(()=>loadLanguagePackPanel?.());
 }
 // Deep links (used by the preview's Studio bar): #preview/<path>  #inspector/<path>  #posts/<id|new>  #settings  #templates  #tools
 function parseHash(){const m=/^#(preview|layout|customize|posts|settings|inspector|templates|feeds|resources|tools)(?:\/(.*))?$/.exec(location.hash);if(!m)return null;let arg='';try{arg=m[2]?decodeURIComponent(m[2]):'';}catch(_){}return{tab:m[1],arg};}
@@ -1915,7 +1917,16 @@ function lockLocalEditors(busy){
   for(const id of [...postInputs,...settingsInputs,'post-select','new-post','save-post','delete-post','save-blog'])document.getElementById(id).disabled=busy;
 }
 const byId=id=>document.getElementById(id);
-async function api(path, method='GET', body){const r=await fetch('/__studio/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});const value=await r.json();if(!r.ok)throw Object.assign(Error(value.error||'Request failed'),{issue:value.issue});return value;}
+async function api(path, method='GET', body){
+  const r=await fetch('/__studio/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  let value;
+  try{value=await r.json();}catch(error){if(r.status!==404)throw error;value={error:'Unknown API route'};}
+  if(!r.ok){
+    const message=window.StudioI18n?.apiErrorMessage?.(method,path,r.status,value?.error,value?.code)||value?.error||'Request failed';
+    throw Object.assign(Error(message),{status:r.status,code:value?.code,issue:value?.issue});
+  }
+  return value;
+}
 function fillPost(){const p=database.posts.find(p=>p.id===selectedId);const authorText=typeof p?.author==='string'?p.author:(p?.author?.name||'');const rawStatus=String(p?.status||'').toLowerCase();const statusText=p?.draft?'draft':p?.isPrivate?'private':['draft','scheduled','private'].includes(rawStatus)?rawStatus:'published';for(const [key,value] of Object.entries({'post-title':p?.title||'','post-url':p?.url||'','post-published':(typeof p?.published==='string'?/^\d{4}-\d{2}-\d{2}/.exec(p.published)?.[0]:null)||new Date().toISOString().slice(0,10),'post-labels':p?.labels?.join(', ')||'','post-status':statusText,'post-author':authorText,'post-image':p?.featuredImage??p?.image??'','post-summary':p?.summary||'','post-body':p?.body||''}))byId(key).value=value;byId('post-allow-comments').checked=p?.allowComments!==false;}
 function renderPosts({preserve=postDirty}={}){
   const select=byId('post-select');select.replaceChildren();
@@ -2739,7 +2750,7 @@ if(window.StudioI18n)StudioI18n.ready.then(i=>{
   const nativeConfirm=window.confirm.bind(window);window.confirm=m=>nativeConfirm(i.t(m));
   const packFile=byId('language-pack-file'),reportBox=byId('language-pack-report'),
     installBtn=byId('language-pack-install'),packList=byId('language-pack-list');
-  let candidate=null,packBusy=false,packRead=0,packNotice=null;
+  let candidate=null,packBusy=false,packRead=0,packNotice=null,packPanelLoading=null;
   const packControls=['language-pack-template','language-pack-choose','language-pack-cancel','language-pack-install'];
   function lockPacks(busy){packBusy=busy;for(const id of packControls)byId(id).disabled=busy||id==='language-pack-install'&&!candidate;}
   function packText(id,source){byId(id).textContent=source;}
@@ -2768,6 +2779,24 @@ if(window.StudioI18n)StudioI18n.ready.then(i=>{
     }
     i.apply(packList);i.apply(byId('language-pack-storage'));
   }
+  const languagePackPanelVisible=()=>document.querySelector('[data-section="settings"]').classList.contains('active');
+  // The pack manager is unrelated to Blogger sign-in/import. Fetch its list
+  // only when the user opens Settings, not while unrelated tools initialize.
+  loadLanguagePackPanel=()=>{
+    if(!languagePackPanelVisible()||packBusy||packPanelLoading)return packPanelLoading;
+    packPanelLoading=refreshPacks().catch(error=>{
+      const message=i.errorSource(error.message);
+      packText('language-pack-storage',message);
+      packList.replaceChildren();
+      const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='إعادة المحاولة';
+      retry.addEventListener('click',()=>loadLanguagePackPanel?.());packList.append(retry);
+      i.apply(packList);i.apply(byId('language-pack-storage'));
+      // A late settings response must not interrupt a different tab; its
+      // actual error remains available in the Settings panel.
+      if(languagePackPanelVisible())feedback(message,'error');
+    }).finally(()=>{packPanelLoading=null;});
+    return packPanelLoading;
+  };
   byId('language-pack-template').addEventListener('click',async()=>{
     if(packBusy)return;lockPacks(true);
     try{await downloadPack('language-packs/template','bls-language-template.json');}catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
@@ -2796,7 +2825,7 @@ if(window.StudioI18n)StudioI18n.ready.then(i=>{
     try{const result=await api('language-packs/install','POST',{pack:candidate,confirmed:true});candidate=null;reportBox.hidden=true;await i.refreshLanguages();await i.setLanguage(result.meta.code);await refreshPacks();feedback('تم تثبيت حزمة اللغة.','ok');}
     catch(e){feedback(i.errorSource(e.message),'error');}finally{lockPacks(false);}
   });
-  refreshPacks().catch(e=>feedback(i.errorSource(e.message),'error'));
+  if(languagePackPanelVisible())loadLanguagePackPanel();
 
 });
 </script></body></html>

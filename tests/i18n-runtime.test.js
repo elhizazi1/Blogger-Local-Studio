@@ -76,6 +76,24 @@ test('runtime translates compound statuses, count prefixes, permissions and reco
   assert.equal(i18n.error('The public pages feed is unavailable (HTTP 404); no pages were imported.'),'خلاصة الصفحات العامة غير متاحة (HTTP 404)؛ لم تُستورد أي صفحات.');
   assert.equal(i18n.error('Arbitrary remote error details'),'Arbitrary remote error details');
 });
+test('old-engine route diagnostics identify the method and route without account or query data',async()=>{
+  const {i18n}=await runtime();
+  const missing=i18n.apiErrorMessage('GET','language-packs?state=NEVER_SHOW_QUERY',404,'Unknown API route');
+  assert.equal(missing,'Studio API route is unavailable (GET /__studio/api/language-packs). Stop the current server, start Studio from the matching release folder, then reload the page.');
+  assert.equal(i18n.error(missing),missing);
+  const missingPost=i18n.apiErrorMessage('GET','blogger/blogs/123456789/posts/987654321?pageToken=NEVER_SHOW_TOKEN',404,'Unknown API route','BLS_UNKNOWN_API_ROUTE');
+  assert.match(missingPost,/GET \/__studio\/api\/blogger\/blogs\/:blog\/posts\/:item/);
+  assert.doesNotMatch(missingPost,/123456789|987654321|NEVER_SHOW_TOKEN/);
+  // Real Blogger errors must not be reclassified as old-engine mismatch.
+  assert.equal(i18n.apiErrorMessage('GET','blogger/blogs/123/posts',404,'Blog not found'),'Blog not found');
+  assert.equal(i18n.apiErrorMessage('GET','blogger/blogs/123/posts',403,'Permission denied'),'Permission denied');
+  await i18n.setLanguage('ar');
+  assert.equal(i18n.error(missing),'مسار API في Studio غير متاح (GET /__studio/api/language-packs). أوقف الخادم الحالي، وشغّل Studio من مجلد الإصدار المطابق، ثم أعد تحميل الصفحة.');
+  assert.match(i18n.error(missingPost),/GET \/__studio\/api\/blogger\/blogs\/:blog\/posts\/:item/);
+  const sourceText=i18n.errorSource(missing);
+  await i18n.setLanguage('en');
+  assert.equal(i18n.t(sourceText),missing);
+});
 test('live language switching preserves source text, textarea labels and protected user content',async()=>{
   const {html,i18n}=await runtime();
   const button=element('button',{'title':'حفظ'},[text('حفظ')]);

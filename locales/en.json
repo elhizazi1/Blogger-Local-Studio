@@ -1158,6 +1158,7 @@
     "colorPicker.help": "Enter a fixed CSS color (e.g. HEX, RGB or HSL). Other formats convert to template-compatible sRGB. Save Appearance to write the change.",
     "colorPicker.invalid": "Enter a valid color supported by the template.",
     "colorPicker.original": "The original value is not a fixed color. Cancel to keep it or replace it with a valid color.",
-    "colorPicker.apply": "Apply color"
+    "colorPicker.apply": "Apply color",
+    "apiError.routeUnavailable": "Studio API route is unavailable ({0}). Stop the current server, start Studio from the matching release folder, then reload the page."
   }
 }

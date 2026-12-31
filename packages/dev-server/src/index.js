@@ -1362,7 +1362,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           });
           notify(); sendJSON(response, 200, { ok: true, posts: database.posts.length, pages: database.pages.length, comments: database.comments.length, images,warnings:warnings??[] }); return;
         }
-        sendJSON(response, 404, { error: 'Unknown API route' });
+        sendJSON(response, 404, { error: 'Unknown API route', code:'BLS_UNKNOWN_API_ROUTE' });
       } catch (error) {
         sendJSON(response, error.status || 500, {
           error: error.status ? error.message : 'Internal server error',
