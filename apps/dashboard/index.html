@@ -2677,7 +2677,7 @@ byId('layout-save').addEventListener('click',async()=>{
 });
 byId('layout-restore').addEventListener('click',async()=>{
   if(layoutBusy||!confirm('استعادة القالب كما كان قبل آخر حفظ للتخطيط؟'+(layoutDirty?' ستُفقد تعديلاتك غير المحفوظة.':'')))return;
-  setLayoutBusy(true);try{await api('layout/restore','POST',{});await loadLayout();feedback('تمت استعادة التخطيط السابق.');show(current);}catch(e){feedback('خطأ: '+e.message);}finally{setLayoutBusy(false);}
+  setLayoutBusy(true);try{await api('layout/restore','POST',{revision:layout.revision});await loadLayout();feedback('تمت استعادة التخطيط السابق.');show(current);}catch(e){feedback('خطأ: '+e.message);}finally{setLayoutBusy(false);}
 });
 loadLayout();
 
@@ -3378,6 +3378,29 @@ function loadFeedInspector(){
 }
 previewLanguageControl.addEventListener('change',()=>feedInspector?.refresh());
 let studioExtras=null, studioExtrasLoading=null;
+// A restore initiated in Developer Tools modifies the same XML as both
+// visual editors. Acquire their locks together, before issuing the write.
+function canRestoreToolsTheme(){
+  return !templateBusy&&!layoutBusy&&!customizeBusy&&!customizeLoading&&!layoutDirty&&!isCustomizeDirty()&&!addDialog.open&&!colorDialog.open;
+}
+function setToolsThemeRestoring(busy){
+  if(busy&&!canRestoreToolsTheme())return false;
+  templateBusy=busy;if(busy)galleryRequest++;
+  renderGallery();setLayoutBusy(busy);lockCustomize(busy);
+  if(!busy)queueMicrotask(()=>{
+    if(templateBusy||deferredTemplateUpdate<0)return;
+    deferredTemplateUpdate=-1;refreshGallery();loadLayout('sync');
+    if(!isCustomizeDirty())loadCustomize();show(current);
+  });
+  return true;
+}
+function refreshToolsThemeRestored(result){
+  deferredTemplateUpdate=-1;
+  if(result?.revision)templateRevision=result.revision;
+  appliedTemplateVersion=Math.max(appliedTemplateVersion,Number(result?.version)||0);
+  refreshGallery();loadLayout('sync');
+  if(!isCustomizeDirty())loadCustomize();show(current);
+}
 function loadStudioExtras(){
   if(studioExtrasLoading)return;
   if(studioExtras){studioExtras.refresh();return;}
@@ -3388,6 +3411,9 @@ function loadStudioExtras(){
       setContentReplacing:lockLocalEditors,
       canSwitchProject:()=>!templateBusy&&!layoutBusy&&!customizeBusy&&((!layoutDirty&&!isCustomizeDirty())||confirm('تبديل القالب سيتجاهل تعديلات التخطيط والمظهر غير المحفوظة. هل تريد المتابعة؟')),
       projectSwitched:refreshTemplateViews,
+      canRestoreTheme:canRestoreToolsTheme,
+      setThemeRestoring:setToolsThemeRestoring,
+      themeRestored:refreshToolsThemeRestored,
       openThemeImport:blogName=>{
         if(templateBusy)return;
         const context=byId('xml-theme-source-context'),name=byId('xml-theme-source-name'),input=byId('xml-file');

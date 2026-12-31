@@ -80,3 +80,11 @@ test('large post selectors and highlighted page context are mounted only when us
  assert.match(html,/select.replaceChildren\(fragment\);postOptionsData=database.posts/);
  assert.match(html,/list.replaceChildren\(fragment\)/);
 });
+
+test('tools theme restoration acquires both visual editor locks and preserves pending work',()=>{
+ assert.match(html,/canRestoreTheme:canRestoreToolsTheme/);
+ assert.match(html,/setThemeRestoring:setToolsThemeRestoring/);
+ assert.match(html,/!layoutDirty&&!isCustomizeDirty\(\)&&!addDialog.open&&!colorDialog.open/);
+ assert.match(html,/renderGallery\(\);setLayoutBusy\(busy\);lockCustomize\(busy\)/);
+ assert.match(html,/api\('layout\/restore','POST',\{revision:layout.revision\}\)/);
+});
