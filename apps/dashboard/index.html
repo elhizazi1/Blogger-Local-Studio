@@ -3381,7 +3381,9 @@ let studioExtras=null, studioExtrasLoading=null;
 // A restore initiated in Developer Tools modifies the same XML as both
 // visual editors. Acquire their locks together, before issuing the write.
 function canRestoreToolsTheme(){
-  return !templateBusy&&!layoutBusy&&!customizeBusy&&!customizeLoading&&!layoutDirty&&!isCustomizeDirty()&&!addDialog.open&&!colorDialog.open;
+  const allowed=!templateBusy&&!layoutBusy&&!customizeBusy&&!customizeLoading&&!layoutDirty&&!isCustomizeDirty()&&!addDialog.open&&!colorDialog.open;
+  if(!allowed)feedback(layoutDirty||isCustomizeDirty()||addDialog.open||colorDialog.open?'تعديلات غير محفوظة':'جارٍ التحميل…','warn');
+  return allowed;
 }
 function setToolsThemeRestoring(busy){
   if(busy&&!canRestoreToolsTheme())return false;
