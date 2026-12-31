@@ -236,7 +236,7 @@ function extractErrorLine(err) {
 
 const formatMs = ms => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 
-export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},canRestoreTheme=canSwitchProject,setThemeRestoring=()=>true,themeRestored=projectSwitched,openThemeImport=()=>{}}={}) {
+export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},translationWorkspaceChanged=()=>{},canRestoreTheme=canSwitchProject,setThemeRestoring=()=>true,themeRestored=projectSwitched,openThemeImport=()=>{}}={}) {
   container.textContent = '';
 
   const notice = el('div', { class: 'tools-status', role: 'status', 'data-tone': '' }, ['جاهز.']);
@@ -1767,7 +1767,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
           el('div', { class: 'tools-item-actions' }, [
             w.active ? el('span', { class: 'tools-badge', 'data-tone': 'ok', text: 'نشط' }) : null,
             el('button', { type: 'button', class: 'btn', text: 'تبديل', on: { click: async () => {
-              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadLayoutChoices(); loadPages(); loadComments(); }
+              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();translationWorkspaceChanged();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadLayoutChoices(); loadPages(); loadComments(); }
               catch (e) { say(e.message, 'error'); }finally{lockContentReplacement(false);}
             } } }),
             el('button', { type: 'button', class: 'btn ghost-danger', text: 'حذف', title: 'حذف المشروع المحلي', on: { click: async event => {
@@ -1778,6 +1778,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
               button.disabled = true;
               try {
                 const result = await api('workspaces/' + encodeURIComponent(w.id), 'DELETE');
+                if(result.activeDetached)translationWorkspaceChanged();
                 await loadWorkspaces();
                 say(result.activeDetached ? 'تم حذف المشروع المحلي. بقيت نسخة العمل الحالية مفتوحة.' : 'تم حذف المشروع.');
               } catch (e) { say(e.message, 'error'); }

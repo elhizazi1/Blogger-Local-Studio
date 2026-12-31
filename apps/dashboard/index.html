@@ -1629,6 +1629,13 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <div class="bar"><div class="seg" role="group" aria-label="حجم المعاينة"><button type="button" data-width="100%" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-desktop"/></svg>سطح المكتب</button><button type="button" data-width="768px" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-tablet"/></svg>لوحي</button><button type="button" data-width="390px" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>جوال</button></div></div>
 <div class="stage" id="stage"><iframe id="preview" title="معاينة القالب" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>
 <div class="links"><button type="button" class="btn" id="download-template" aria-label="تنزيل القالب الحالي (XML)"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>تنزيل XML</span></button><a id="open" class="btn ember" href="/?__bls_preview=1" target="_blank" rel="noopener noreferrer" aria-label="فتح الصفحة في تبويب جديد"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg><span>فتح المعاينة</span></a></div>
+<div class="links translation-links" style="margin-top:8px">
+  <button type="button" id="translation-preview-start" class="btn" style="grid-column:1/-1"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg><span>تهيئة معاينة الترجمة</span></button>
+  <button type="button" id="translation-preview-demo" class="btn" style="grid-column:1/-1" hidden><span>معاينة الترجمة بالمحتوى التجريبي</span></button>
+  <a id="translation-preview-open" class="btn" target="_blank" rel="noopener noreferrer" hidden><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg><span>فتح معاينة الترجمة</span></a>
+  <button type="button" id="translation-preview-stop" class="btn" hidden><span>إيقاف معاينة الترجمة</span></button>
+  <p id="translation-preview-status" class="note" role="status" aria-live="polite" style="grid-column:1/-1;margin:0" hidden></p>
+</div>
 </section>
 
 <section class="panel" data-section="layout">
@@ -2174,6 +2181,51 @@ async function api(path, method='GET', body){
   }
   return value;
 }
+// Start an isolated, read-only snapshot only after explicit consent. The
+// resulting real link is clicked by the user (no asynchronous popup).
+const translationStart=byId('translation-preview-start'),translationOpen=byId('translation-preview-open'),translationStop=byId('translation-preview-stop'),translationDemo=byId('translation-preview-demo');
+const translationText=text=>window.StudioI18n?.t(text)||text;
+const translationStatus=byId('translation-preview-status');
+function translationMessage(text){translationStatus.hidden=false;if(window.StudioI18n)StudioI18n.setText(translationStatus,text);else translationStatus.textContent=text;}
+let translationExpiry;
+const resetTranslationLink=()=>{clearTimeout(translationExpiry);translationOpen.removeAttribute('href');translationOpen.hidden=true;translationStop.hidden=true;translationStart.hidden=false;translationDemo.hidden=true;translationStatus.hidden=true;};
+async function prepareTranslation(useDemo=false){
+  const consent=useDemo?'تفتح هذه المعاينة قالبك مع المحتوى التجريبي بدلاً من بيانات مدونتك لمدة 30 دقيقة. عند استخدام الترجمة، تُحمَّل برمجيات Google وتسمح هذه المعاينة لبرمجيات Google بمعالجة محتوى المعاينة المعروض. قد لا تظهر الموارد الخارجية المحظورة. استخدم فقط قالباً موثوقاً لا يحتوي على معلومات حساسة. هل تريد المتابعة؟':'تفتح هذه المعاينة نسخة منفصلة للقراءة فقط لمدة 30 دقيقة. عند استخدام الترجمة، تُحمَّل برمجيات Google وتسمح هذه المعاينة لبرمجيات Google بمعالجة محتوى المعاينة المعروض، بما فيه المحتوى المحلي الذي لم يُنشر فعلياً على Blogger. قد لا تظهر الموارد الخارجية المحظورة. استخدم فقط قالباً موثوقاً لا يحتوي على معلومات حساسة. هل تريد المتابعة؟';
+  if(!window.confirm(translationText(consent)))return;
+  translationStart.disabled=translationDemo.disabled=true;
+  try{
+    const currentUrl=new URL(open.href,location.origin);
+    const allowed=['m','q','max-results','updated-max','updated-min','start','start-index','published-min','published-max','orderby','__bls_lang','__bls_preview'];
+    const query=new URLSearchParams();for(const key of allowed)if(currentUrl.searchParams.has(key))query.set(key,currentUrl.searchParams.get(key));
+    const path=currentUrl.pathname+(query.size?'?'+query.toString():'');
+    const result=await api('translation-preview/start','POST',{confirmed:true,path,useDemo});
+    const target=new URL(result.url);
+    if(target.protocol!=='http:'||!['127.0.0.1','localhost'].includes(target.hostname)||!target.port||target.origin===location.origin||target.username||target.password)throw Error('معاينة الترجمة غير متاحة.');
+    clearTimeout(translationExpiry);translationExpiry=setTimeout(resetTranslationLink,30*60*1000);
+    translationOpen.href=target.href;translationOpen.hidden=false;translationStop.hidden=false;translationStart.hidden=true;translationDemo.hidden=true;
+    translationMessage('معاينة الترجمة جاهزة. افتح الرابط ثم اختر اللغة في القالب.');
+  }catch(error){
+    resetTranslationLink();
+    if(error.message==='Use demo content for a private or unverified imported blog.'){translationDemo.hidden=false;translationMessage('هذه المدونة خاصة أو لا يمكن التحقق من عموميتها. استخدم المحتوى التجريبي للترجمة.');return;}
+    const messages={
+      'Translation preview requires Online mode.':'معاينة الترجمة تتطلب الوضع المتصل (Online).',
+      'Choose a published page for translation preview.':'اختر صفحة منشورة لمعاينة الترجمة.',
+      'Workspace changed; prepare translation preview again.':'تغيّر المشروع. أعد تهيئة معاينة الترجمة.',
+      'Published content is too large for a translation snapshot.':'المحتوى أكبر من الحد المسموح لمعاينة الترجمة.',
+      'Template is too large for a translation snapshot.':'القالب أكبر من الحد المسموح لمعاينة الترجمة.',
+      'Demo content is unavailable.':'المحتوى التجريبي غير متاح.'
+    };
+    translationMessage(messages[error.message]||'معاينة الترجمة غير متاحة.');
+  }finally{translationStart.disabled=translationDemo.disabled=false;}
+}
+translationStart?.addEventListener('click',()=>prepareTranslation(false));
+translationDemo?.addEventListener('click',()=>prepareTranslation(true));
+translationStop?.addEventListener('click',async()=>{
+  translationStop.disabled=true;
+  try{await api('translation-preview/stop','POST',{});resetTranslationLink();translationMessage('تم إيقاف معاينة الترجمة.');}
+  catch(error){translationMessage('تعذّر إيقاف معاينة الترجمة.');}
+  finally{translationStop.disabled=false;}
+});
 function fillPost(){const p=database.posts.find(p=>String(p.id)===selectedId);const authorText=typeof p?.author==='string'?p.author:(p?.author?.name||'');const rawStatus=String(p?.status||'').toLowerCase();const statusText=p?.draft?'draft':p?.isPrivate?'private':['draft','scheduled','private'].includes(rawStatus)?rawStatus:'published';for(const [key,value] of Object.entries({'post-title':p?.title||'','post-url':p?.url||'','post-published':(typeof p?.published==='string'?/^\d{4}-\d{2}-\d{2}/.exec(p.published)?.[0]:null)||new Date().toISOString().slice(0,10),'post-labels':p?.labels?.join(', ')||'','post-status':statusText,'post-author':authorText,'post-image':p?.featuredImage??p?.image??'','post-summary':p?.summary||'','post-body':p?.body||''}))byId(key).value=value;byId('post-allow-comments').checked=p?.allowComments!==false;}
 let postOptionsPending=true,postOptionsData=null,postMissingDraft='';
 function renderPosts({preserve=postDirty}={}){
@@ -3413,6 +3465,7 @@ function loadStudioExtras(){
       setContentReplacing:lockLocalEditors,
       canSwitchProject:()=>!templateBusy&&!layoutBusy&&!customizeBusy&&((!layoutDirty&&!isCustomizeDirty())||confirm('تبديل القالب سيتجاهل تعديلات التخطيط والمظهر غير المحفوظة. هل تريد المتابعة؟')),
       projectSwitched:refreshTemplateViews,
+      translationWorkspaceChanged:resetTranslationLink,
       canRestoreTheme:canRestoreToolsTheme,
       setThemeRestoring:setToolsThemeRestoring,
       themeRestored:refreshToolsThemeRestored,

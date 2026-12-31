@@ -118,3 +118,9 @@ Before distribution, see the [release checklist](docs/RELEASE-CHECKLIST.md).
 Use a widget’s move handle (or **Move widget** in its editor) to choose the target section and exact insertion position. Enable **Override Blogger restrictions locally** to move locked widgets or use closed/full sections. Changes to placement are staged until Save Layout; new widgets are explicitly saved locally on addition. The original Blogger constraint attributes remain intact, and Blogger may reject incompatible XML when uploaded. Studio does not publish these local edits automatically.
 
 To remove a widget, open its settings with the pencil and choose **Delete widget**. Confirm the local deletion; the previous XML is backed up and can be recovered using Restore Layout. Locked widgets remain protected from deletion, even in local placement override mode.
+
+### Isolated Google translation preview
+
+If a trusted Blogger template already has a Google Translate control, start Studio in Online mode and choose **Prepare translation preview** from Preview. Read the consent notice, then open the separate read-only link. It expires after 30 minutes and does not replace the normal isolated embedded preview. The snapshot excludes private, draft, scheduled and unverified entries. For a private or authenticated-imported blog whose public visibility is not verified, Studio offers a separate demo-content preview instead.
+
+Google's scripts can access rendered preview content and send it to the hosted translation service, including local content that may not actually have been published on Blogger. Do not use a template containing sensitive information. Other external resources are restricted in this mode; approved bundled libraries and unchanged assets referenced by public-status content may be served. Google Translate availability depends on the external service. Stop translation preview from Studio to close the listener, or close Studio. No live Blogger write occurs.

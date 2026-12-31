@@ -19,6 +19,7 @@ import { createAssetCache } from './asset-cache.js';
 import { localizePreview, previewLanguage } from './preview-language.js';
 import { preservePreviewNavigation } from './preview-navigation.js';
 import { previewInteractions } from './preview-interactions.js';
+import { startTranslationPreview, canTranslatePublishedBlog } from './translation-preview.js';
 import { showStalledWidgets } from './widget-loading.js';
 import { previewAffordances } from './preview-affordances.js';
 import { wireLocalLoadMore } from './load-more.js';
@@ -204,6 +205,8 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   const clients = new Set();
   let version = 0;
   let writeQueue = Promise.resolve();
+  let translationSession=null,translationQueue=Promise.resolve(),translationClosed=false,translationEpoch=0;
+  const stopTranslation=()=>{translationSession?.close();translationSession=null;};
   const save = operation => { const job = writeQueue.then(operation); writeQueue = job.catch(() => {}); return job; };
   const sendJSON = (response, code, payload, headers={}) => { response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers }); response.end(JSON.stringify(payload)); };
   const readDatabase = async () => JSON.parse(await readFile(data, 'utf8'));
@@ -469,6 +472,35 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       if(url.pathname.startsWith('/__studio/api/blogger/')&&!localHost){sendJSON(response,403,{error:'Blogger account features require local loopback access.'});return;}
       if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) { sendJSON(response, 405, { error: 'Method not allowed' }); return; }
       try {
+        if(url.pathname==='/__studio/api/translation-preview/start'||url.pathname==='/__studio/api/translation-preview/stop'){
+          if(!localHost){sendJSON(response,403,{error:'Translation preview requires local loopback access.'});return;}
+          if(request.method!=='POST'||!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||'')){sendJSON(response,405,{error:'Translation preview requires an explicit local POST.'});return;}
+          const input=await readBody(request);
+          if(url.pathname.endsWith('/stop')){
+            const job=translationQueue.then(stopTranslation);translationQueue=job.catch(()=>{});await job;sendJSON(response,200,{active:false});return;
+          }
+          if(offline){sendJSON(response,409,{error:'Translation preview requires Online mode.'});return;}
+          if(input?.confirmed!==true||typeof input.path!=='string'||input.path.length>2048){sendJSON(response,400,{error:'Confirm translation preview before opening it.'});return;}
+          const job=translationQueue.then(async()=>{
+            if(translationClosed)throw Object.assign(new Error('Translation preview unavailable.'),{status:503});
+            const path=parsePreviewPath(input.path,'http://127.0.0.1');
+            const snapshot=await save(async()=>{
+              const [xml,{database}]=await Promise.all([readFile(template,'utf8'),getPreview(path)]);
+              if(input.useDemo===true){
+                if(!demoArabic)throw Object.assign(new Error('Demo content is unavailable.'),{status:404});
+                const demo=localizePreview(demoArabic,previewLanguage(path.searchParams.get('__bls_lang')),demoArabic,demoEnglish).database;
+                return {xml,database:demo,path:path.searchParams.has('m')?'/?m='+ (path.searchParams.get('m')==='0'?'0':'1'):'/',epoch:translationEpoch};
+              }
+              if(!canTranslatePublishedBlog(database.blog))throw Object.assign(new Error('Use demo content for a private or unverified imported blog.'),{status:403});
+              return {xml,database,path:input.path,epoch:translationEpoch};
+            });
+            if(translationClosed||snapshot.epoch!==translationEpoch)throw Object.assign(new Error('Workspace changed; prepare translation preview again.'),{status:409});
+            const session=await startTranslationPreview({template:snapshot.xml,database:snapshot.database,projectRoot:root,assetDirectory:resolve(root,'fixtures/data/assets'),engineRoot,initialPath:snapshot.path,adminHost:hostHeader});
+            if(translationClosed||snapshot.epoch!==translationEpoch){session.close();throw Object.assign(new Error('Workspace changed; prepare translation preview again.'),{status:409});}
+            stopTranslation();translationSession=session;return {active:true,url:session.url};
+          });
+          translationQueue=job.catch(()=>{});sendJSON(response,200,await job);return;
+        }
         if(url.pathname.startsWith('/__studio/api/language-packs')){
           if(!localHost){sendJSON(response,403,{error:'Language pack management requires local loopback access.'});return;}
           const suffix=url.pathname.slice('/__studio/api/language-packs'.length);
@@ -1005,13 +1037,19 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
               if(dataChanged)await persist(previousDb,{syncWorkspace:false}).catch(()=>{});
               throw error;
             }
+            translationEpoch++;stopTranslation();
             return ws.meta;
           });
           notify();sendJSON(response,200,{ok:true,workspace:meta});return;
         }
         const wsMatch = /^\/__studio\/api\/workspaces\/([^/]+)$/.exec(url.pathname);
         if (wsMatch && request.method === 'DELETE') {
-          sendJSON(response, 200, await save(() => deleteWorkspace(workspacesDir, decodeURIComponent(wsMatch[1])))); return;
+          const result=await save(async()=>{
+            const deleted=await deleteWorkspace(workspacesDir,decodeURIComponent(wsMatch[1]));
+            if(deleted.activeDetached){translationEpoch++;stopTranslation();}
+            return deleted;
+          });
+          sendJSON(response,200,result);return;
         }
         // Direct filesystem I/O is only available for the user's explicitly selected CLI project.
         // Even when LAN admin APIs are enabled, this file interface is loopback-only.
@@ -1665,6 +1703,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
     watchers.forEach(w=>w.close());
     throw error;
   }
+  server.on('close',()=>{translationClosed=true;stopTranslation();});
   if (warmAssets && !offline) {
     Promise.all([readFile(template,'utf8'),readDatabase()]).then(([xml,json])=>{
       const localOrigin='http://127.0.0.1:'+server.address()?.port;
@@ -1672,5 +1711,5 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       return assets.warm(assets.rewrite(home).ids);
     }).catch(()=>{});
   }
-  return { server, close: () => { clearTimeout(pending); watchers.forEach(w => w.close()); clients.forEach(c => c.end()); server.close(); } };
+  return { server, close: () => { translationClosed=true;stopTranslation();clearTimeout(pending); watchers.forEach(w => w.close()); clients.forEach(c => c.end()); server.close(); } };
 }
