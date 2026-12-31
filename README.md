@@ -61,7 +61,7 @@ Stop the server with Ctrl+C. If port 4173 is already in use, select another port
 - Manage mock posts, pages, comments and separate local workspaces. Deleting a saved project requires confirmation and never deletes a hosted Blogger blog. Deleting the active project detaches auto-sync but leaves the current local working copy intact.
 - Use developer tools for local SEO and performance estimates, modular theme builds, and isolated local plugins. Import and manage ZIP/folder packages using the [Plugin SDK v1](docs/PLUGIN-SDK.md).
 
-The Arabic and English interface and preview language settings are independent. Imported content is not silently translated or overwritten when a template is switched.
+The Arabic and English interface and preview language settings are independent. Imported content is not silently translated or overwritten when a template is switched. Third-party page-translation widgets need Online mode and their upstream service. Their configured language list remains identifiable while the service loads; the Studio does not simulate translations or weaken preview isolation. The page Header uses the active blog title according to Blogger’s widget data contract.
 
 ## Community language packs
 

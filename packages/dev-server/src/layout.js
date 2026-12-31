@@ -447,10 +447,12 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       list.toggleAttribute('data-bls-side-by-side',adjacent);
     }
   };
+  let gutterFrame=0;
+  const queueCardGutters=()=>{if(gutterFrame)return;gutterFrame=requestAnimationFrame(()=>{gutterFrame=0;updateCardGutters();});};
   updateCardGutters();
-  addEventListener('resize',updateCardGutters);
-  // A separate narrowly scoped gesture bridge operates only in expanded mode,
-  // even in WebViews where native page pinch is disabled. Coordinates reported
+  addEventListener('resize',queueCardGutters);
+  // A narrowly scoped gesture bridge handles fullscreen pan/pinch and the
+  // remaining vertical movement near a normal layout boundary. Coordinates reported
   // by screenX/Y are stable while the parent scales the frame.
   let expanded=false,scale=1,touch=null,suppressClickUntil=0;
   const gesture=(action,values)=>parent.postMessage({channel:'bls-layout-gesture',nonce,revision,action,...values},parentOrigin);
@@ -463,19 +465,42 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   addEventListener('message',event=>{
     const msg=event.data;
     if(event.source!==parent||event.origin!==parentOrigin||!msg||msg.channel!=='bls-layout-gesture-state'||msg.nonce!==nonce||msg.revision!==revision||typeof msg.expanded!=='boolean'||!Number.isFinite(msg.scale)||msg.scale<=0||msg.scale>2)return;
-    expanded=msg.expanded;scale=msg.scale;document.documentElement.toggleAttribute('data-bls-large-cards',msg.largeCards===true);updateCardGutters();document.documentElement.style.touchAction=expanded?'none':'';
+    expanded=msg.expanded;scale=msg.scale;const density=msg.largeCards===true;if(document.documentElement.hasAttribute('data-bls-large-cards')!==density){document.documentElement.toggleAttribute('data-bls-large-cards',msg.largeCards===true);queueCardGutters();}document.documentElement.style.touchAction=expanded?'none':'';
     document.body.style.touchAction=expanded?'none':'';
-    if(!expanded){touch=null;suppressClickUntil=0;}
+    if(!expanded&&touch?.kind==='pinch'){touch=null;suppressClickUntil=0;}
     if(expanded&&Number.isFinite(msg.scrollY)&&msg.scrollY>=0)window.scrollTo(0,msg.scrollY);
   });
   addEventListener('touchstart',event=>{
-    if(!expanded)return;
+    if(!expanded&&event.touches.length!==1){touch=null;return;}
     setTouch(event.touches);
-    if(event.touches.length>=2){event.preventDefault();suppressClickUntil=performance.now()+600;}
+    if(expanded&&event.touches.length>=2){event.preventDefault();suppressClickUntil=performance.now()+600;}
   },{passive:false});
   addEventListener('touchmove',event=>{
-    if(!expanded||!touch)return;
+    if(!touch)return;
     const list=event.touches;
+    if(!expanded){
+      // Native scrolling remains in charge in the interior. Chromium can
+      // latch a touch to the opaque iframe for its entire gesture; when a
+      // swipe starts within reach of an edge, transfer only the unconsumed
+      // vertical distance to the verified parent within the same gesture.
+      if(list.length!==1||touch.kind!=='single'){touch=null;return;}
+      if(touch.normal==='native')return;
+      const a=list[0],dx=a.screenX-touch.x,dy=a.screenY-touch.y,scroller=document.scrollingElement;
+      if(!touch.normal){
+        if(Math.hypot(dx,dy)<5)return;
+        const remaining=dy<0?scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop:scroller.scrollTop;
+        if(Math.abs(dy)<=Math.abs(dx)||remaining<=1||remaining>Math.min(innerHeight*.65,160/scale)||!event.cancelable){touch.normal='native';return;}
+        touch.normal='manual';
+      }
+      if(!event.cancelable)return;
+      event.preventDefault();touch.moved=true;touch.x=a.screenX;touch.y=a.screenY;
+      const wanted=-dy/scale,before=scroller.scrollTop;
+      scroller.scrollTop+=wanted;
+      const consumed=scroller.scrollTop-before,left=(wanted-consumed)*scale;
+      if(Math.abs(left)>.5)gesture('chain',{dy:left});
+      suppressClickUntil=performance.now()+350;
+      return;
+    }
     if(list.length>=2){
       if(touch.kind!=='pinch'){setTouch(list);return;}
       const a=list[0],b=list[1],distance=touchDistance(a,b),factor=distance/touch.distance;
@@ -489,7 +514,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
       if(touch.moved||Math.hypot(dx,dy)>4){event.preventDefault();touch.moved=true;touch.x=a.screenX;touch.y=a.screenY;gesture('pan',{dx});window.scrollBy(0,-dy/scale);suppressClickUntil=performance.now()+350;}
     }
   },{passive:false});
-  const endTouch=event=>{if(!expanded)return;if(touch?.kind==='pinch'||touch?.moved){event.preventDefault();suppressClickUntil=performance.now()+350;}setTouch(event.touches);};
+  const endTouch=event=>{if(expanded&&(touch?.kind==='pinch'||touch?.moved)||!expanded&&touch?.normal==='manual'){if(event.cancelable)event.preventDefault();suppressClickUntil=performance.now()+350;}if(expanded)setTouch(event.touches);else touch=null;};
   addEventListener('touchend',endTouch,{passive:false});addEventListener('touchcancel',endTouch,{passive:false});
   addEventListener('wheel',event=>{
     if(!expanded||!event.ctrlKey)return;event.preventDefault();
@@ -498,7 +523,7 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
   const send=(action,id)=>parent.postMessage({channel:'bls-layout',nonce,revision,action,id},parentOrigin);
   document.addEventListener('click',event=>{
     const button=event.target.closest('button[data-bls-action]');
-    if(expanded&&performance.now()<suppressClickUntil){event.preventDefault();return;}
+    if(performance.now()<suppressClickUntil){event.preventDefault();return;}
     if(button&&!button.disabled)send(button.dataset.blsAction,button.dataset.blsId);
   });
   addEventListener('message',event=>{
@@ -507,19 +532,23 @@ function layoutCanvasClient(nonce, revision, parentOrigin, regularCss, hasTempla
     const seen=new Set(),seenSections=new Set();
     for(const sec of msg.sections){if(!sec||!sections.has(sec.id)||seenSections.has(sec.id)||!Array.isArray(sec.widgets))return;seenSections.add(sec.id);for(const w of sec.widgets){if(!w||!widgets.has(w.id)||seen.has(w.id)||typeof w.title!=='string'||typeof w.visible!=='boolean')return;seen.add(w.id);}}
     if(seen.size!==widgets.size||seenSections.size!==sections.size)return;
+    let geometryChanged=false;
     for(const sec of msg.sections){
-      const el=sections.get(sec.id),list=el.querySelector('.bls-sec-widgets');
+      const el=sections.get(sec.id),list=el.querySelector('.bls-sec-widgets');let previous=null;
       for(const w of sec.widgets){const card=widgets.get(w.id),eye=card.querySelector('[data-bls-action="visibility"]');
-        const title=card.querySelector('.bls-wt strong');title.textContent=w.title||card.dataset.type;title.title=title.textContent;
-        card.classList.toggle('is-hidden',!w.visible);
-        eye?.setAttribute('aria-pressed',String(!w.visible));eye?.setAttribute('aria-label',w.visible?labels.hide:labels.show);if(eye){eye.title=w.visible?labels.hide:labels.show;eye.disabled=!!msg.disabled;}
-        const pencil=card.querySelector('[data-bls-action="edit"]');if(pencil)pencil.disabled=!!msg.disabled;
-        list.append(card);
+        const title=card.querySelector('.bls-wt strong'),nextTitle=w.title||card.dataset.type;
+        if(title.textContent!==nextTitle){title.textContent=nextTitle;title.title=nextTitle;geometryChanged=true;}
+        if(card.classList.contains('is-hidden')===w.visible){card.classList.toggle('is-hidden',!w.visible);}
+        if(eye){const pressed=String(!w.visible),label=w.visible?labels.hide:labels.show;if(eye.getAttribute('aria-pressed')!==pressed)eye.setAttribute('aria-pressed',pressed);if(eye.getAttribute('aria-label')!==label){eye.setAttribute('aria-label',label);eye.title=label;}if(eye.disabled!==!!msg.disabled)eye.disabled=!!msg.disabled;}
+        const pencil=card.querySelector('[data-bls-action="edit"]');if(pencil&&pencil.disabled!==!!msg.disabled)pencil.disabled=!!msg.disabled;
+        const next=previous?previous.nextElementSibling:list.firstElementChild;
+        if(next!==card){list.insertBefore(card,next);geometryChanged=true;}
+        previous=card;
       }
-      const add=el.querySelector('[data-bls-action="add"]');if(add)add.disabled=!!msg.disabled||!sec.allowAdd;
-      const empty=el.querySelector('.bls-empty');if(empty)empty.hidden=!!sec.widgets.length||!!sec.allowAdd;
+      const add=el.querySelector('[data-bls-action="add"]'),disabled=!!msg.disabled||!sec.allowAdd;if(add&&add.disabled!==disabled)add.disabled=disabled;
+      const empty=el.querySelector('.bls-empty'),hidden=!!sec.widgets.length||!!sec.allowAdd;if(empty&&empty.hidden!==hidden){empty.hidden=hidden;geometryChanged=true;}
     }
-    updateCardGutters();
+    if(geometryChanged)queueCardGutters();
   });
   send('ready','');
 }
@@ -551,7 +580,13 @@ export function renderLayoutCanvas(xml, { direction = 'rtl', title = 'Layout', l
   const validBridge=bridge && /^[\da-f-]{16,64}$/i.test(bridge.nonce) && /^[\da-f-]{16,64}$/i.test(bridge.scriptNonce) && typeof bridge.origin==='string';
   const icons={edit:'<path d="m16 4 4 4M4 20l4-1 13-13-4-4L4 15z"/>',visibility:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="bls-eye-slash" d="m4 4 16 16"/>',add:'<path d="M12 5v14M5 12h14"/>'};
   const action=(name,id,label,extra='')=>validBridge&&editable?'<button type="button" class="bls-action bls-'+name+'" data-bls-action="'+name+'" data-bls-id="'+escapeCanvas(id)+'" aria-label="'+escapeCanvas(label)+'" title="'+escapeCanvas(label)+'" '+extra+'><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'+(name==='add'?'<span>'+escapeCanvas(label)+'</span>':'')+'</button>':'';
-  const hasSection = node => node?.type === 'element' && (node.name === 'b:section' || (node.children || []).some(hasSection));
+  const sectionMemo=new WeakMap();
+  const hasSection = node => {
+    if(node?.type!=='element')return false;
+    if(sectionMemo.has(node))return sectionMemo.get(node);
+    const result=node.name==='b:section'||(node.children||[]).some(hasSection);
+    sectionMemo.set(node,result);return result;
+  };
   const renderWidgetBox = w => {
     const id = w.attributes.id || '', type = w.attributes.type || 'Widget', locked = w.attributes.locked === 'true', hidden = w.attributes.visible === 'false';
     const cls = ['bls-widget','draggable-widget','widget',type,locked?'is-locked':'',hidden?'is-hidden':''].filter(Boolean).join(' ');

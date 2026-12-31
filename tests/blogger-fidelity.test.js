@@ -96,7 +96,7 @@ test('leading UTF-8 BOM is stripped cleanly from rendered output', () => {
   assert.equal(html, '<!DOCTYPE html><html><body>OK</body></html>');
 });
 
-test('expanded built-in icons, optional platform includes, and Header title override work', () => {
+test('expanded built-in icons, optional platform includes, and Header uses active blog title', () => {
   const xml = `<html b:layoutsVersion="3"><head><b:include name="openGraphMetaData"/></head><body>`
     + `<b:section id="hdr"><b:widget id="Header1" type="Header" title="Custom Title"/></b:section>`
     + `<b:include name="shareIcon"/><b:include name="closeIcon"/><b:include name="sharingButtons"/>`
@@ -104,7 +104,8 @@ test('expanded built-in icons, optional platform includes, and Header title over
     + `</body></html>`;
   const scope = createPageScope({ blog: { title: 'Blog Title', description: 'Desc' }, posts: [] }, '/');
   const html = renderTemplate(xml, scope);
-  assert.match(html, /Custom Title/);
+  assert.match(html, /Blog Title/);
+  assert.doesNotMatch(html, /Custom Title/);
   assert.match(html, /<svg[^>]*fill="currentColor"/);
   assert.match(html, /srcset="https:\/\/img\.test\/hero\.jpg 320w, https:\/\/img\.test\/hero\.jpg 640w"/);
 });

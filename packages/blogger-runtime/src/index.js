@@ -749,7 +749,9 @@ function renderNode(node, scope, context) {
     }
     const type = node.attributes.type;
     const common = type === 'Header' ? {
-      title: node.attributes.title || scope.blog?.title || '',
+      // Blogger's Page Header data:title is the blog title, not the
+      // exported gadget label (often 'Example (Header)').
+      title: scope.blog?.title ?? node.attributes.title ?? '',
       description: scope.blog?.description || '',
       imagePlacement: settings.imagePlacement || 'BEHIND',
       shrinkToFit: settings.shrinkToFit === 'true',

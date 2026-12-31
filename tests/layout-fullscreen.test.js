@@ -58,3 +58,13 @@ test('mixed-direction widget rows keep the interface alignment, not the text dir
   assert.match(html,/html\[dir="rtl"\] \.widget-link-summary\{text-align:right\}/);
   assert.match(html,/\.widget-link-summary strong,\.widget-link-summary small\{text-align:inherit\}/);
 });
+
+test('normal layout chains vertical scrolling to the page and expanded layout stays contained',()=>{
+  assert.match(html,/\.layout-canvas-scroll\{[^}]*overscroll-behavior-x:contain;overscroll-behavior-y:auto/);
+  assert.match(html,/html\.layout-expanded \.layout-canvas-scroll\{[^}]*overscroll-behavior:contain/);
+});
+test('the canvas avoids rebuilding the inactive widget list and deduplicates identical state',()=>{
+  assert.match(html,/if\(!layout\|\|layoutViewMode==='canvas'\)return/);
+  assert.match(html,/if\(signature===lastCanvasState\)return/);
+  assert.match(html,/scheduleCanvasFit\(\)/);
+});

@@ -52,3 +52,6 @@ Known limitations: the local engine cannot reproduce all proprietary Blogger-hos
 - Build the appearance editor from authored variable groups and metadata; preview unsaved values in an isolated iframe, support group resets, ranged values, font/background controls and independent additional CSS for compatible skins. Legacy theme-specific structural layout presets are not inferred.
 
 - Preserve authored appearance sections for older API responses, organize ungrouped skins by variable type, align section and history controls, and use a preview-free appearance editor on phones. Section restoration is scoped to the selected section and undoable as one action.
+
+- Render the active blog title in Header gadgets and keep hosted translation loading/failure states inside the template panel while preserving native late success and preview isolation.
+- Chain vertical scrolling from the normal visual layout to the dashboard at both boundaries; keep fullscreen gestures isolated. Avoid rebuilding the hidden widget list, moving unchanged cards or repeatedly measuring gutters during zoom. Keep interior scroll native and hand off the remaining movement of a continuous near-boundary touch swipe; reuse a loaded canvas when revisiting the same layout.

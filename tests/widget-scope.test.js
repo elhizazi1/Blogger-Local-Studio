@@ -10,3 +10,13 @@ test('Header main var=this receives blog metadata and settings', () => {
   assert.match(html, /<p>Description<\/p>/);
   assert.match(html, /<span>behind<\/span>/);
 });
+
+test('Header displays current blog title, while an authored gadget label stays in layout metadata', () => {
+  const xml = `<html><body><b:section id="head"><b:widget id="Header1" type="Header" title="Template (Header)"><b:includable id="main"><h1><data:title/></h1></b:includable></b:widget></b:section></body></html>`;
+  for (const title of ['Preview blog','مدونة الاختبار']) {
+    const scope = createPageScope({blog:{title},posts:[]},'/');
+    const result=renderTemplate(xml,scope);
+    assert.ok(result.includes('<h1>'+title+'</h1>'));
+    assert.doesNotMatch(result,/Template \(Header\)/);
+  }
+});
