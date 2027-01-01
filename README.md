@@ -117,7 +117,7 @@ Before distribution, see the [release checklist](docs/RELEASE-CHECKLIST.md).
 
 Use a widget’s move handle (or **Move widget** in its editor) to choose the target section and exact insertion position. Enable **Override Blogger restrictions locally** to move locked widgets or use closed/full sections. Changes to placement are staged until Save Layout; new widgets are explicitly saved locally on addition. The original Blogger constraint attributes remain intact, and Blogger may reject incompatible XML when uploaded. Studio does not publish these local edits automatically.
 
-To remove a widget, open its settings with the pencil and choose **Delete widget**. Confirm the local deletion; the previous XML is backed up and can be recovered using Restore Layout. Locked widgets remain protected from deletion, even in local placement override mode.
+In either Visual Layout or Widget list, use **Add widget** in an eligible section. Open a widget’s settings with the pencil and select **Duplicate widget** to copy its saved configuration into that section, subject to its capacity or explicit local override. The copied widget is unlocked. To remove a widget, choose **Delete widget**. Confirm the local deletion; the previous XML is backed up and can be recovered using Restore Layout. Locked widgets remain protected from deletion, even in local placement override mode.
 
 ### Isolated Google translation preview
 
