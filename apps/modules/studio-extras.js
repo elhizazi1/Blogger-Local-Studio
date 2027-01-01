@@ -264,7 +264,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const statBlogger = makeStat('cloud', 'حالة Blogger', '—');
   const statBackups = makeStat('history', 'النسخ الاحتياطية', '0');
   const statWorkspaces = makeStat('layers', 'المشاريع', '0');
-  const statPlugins = makeStat('plug', 'الإضافات المثبّتة', '0');
+  const statPlugins = makeStat('plug', 'إضافات Studio المثبّتة', '0');
   container.appendChild(el('div', { class: 'tools-overview', role: 'region', 'aria-label': 'ملخص حالة الاستوديو' }, [
     statBlogger.box, statBackups.box, statWorkspaces.box, statPlugins.box
   ]));
@@ -1995,8 +1995,8 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     }
   };
   const pluginModeButtons=[];
-  const pluginModes=el('div',{class:'plugin-mode-tabs',role:'group','aria-label':'نوع الإضافات'},[
-    ...[['local','إضافات محلية'],['builtin','أدوات مدمجة']].map(([mode,label])=>{
+  const pluginModes=el('div',{class:'plugin-mode-tabs',role:'group','aria-label':'إضافات وأدوات Studio'},[
+    ...[['local','إضافات Studio'],['builtin','اختصارات الأدوات']].map(([mode,label])=>{
       const btn=el('button',{type:'button',class:'btn','data-plugin-mode':mode,'aria-pressed':String(mode==='local'),on:{click:()=>setPluginMode(mode)}},[el('span',{text:label}),el('strong',{class:'plugin-tab-count',rawText:'0'})]);pluginModeButtons.push(btn);return btn;
     })
   ]);
@@ -2024,10 +2024,10 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     for(const button of pluginModeButtons){button.setAttribute('aria-pressed',String(button.dataset.pluginMode===pluginMode));button.querySelector('.plugin-tab-count').textContent=counts[button.dataset.pluginMode];}
     exampleCard.hidden=pluginMode!=='local'||lastPlugins.some(isSample);
     sampleUpdateHint.hidden=pluginMode!=='local'||!lastPlugins.some(p=>isSample(p)&&p.version==='1.0.0');
-    pluginModeHint.textContent=pluginMode==='local'?'ثبّت من ZIP، ثم فعّل الصلاحيات واضغط تشغيل.':'تأتي هذه الأدوات جاهزة مع Studio ولا تحتاج إلى تثبيت أو تفعيل.';
+    pluginModeHint.textContent=pluginMode==='local'?'ثبّت إضافة Studio من ZIP، ثم فعّل الصلاحيات واضغط تشغيل.':'اختصارات تفتح أدوات Studio الموجودة في أقسامها؛ لا تحتاج إلى تثبيت أو تفعيل.';
     pluginList.replaceChildren();
     const visible=lastPlugins.filter(p=>p.type===pluginMode);
-    if(!visible.length)pluginList.append(el('p',{class:'tools-note plugin-empty',text:pluginMode==='local'?'لا توجد إضافات محلية مثبتة بعد. جرّب المثال أو استورد حزمة ZIP.':'لا توجد أدوات مدمجة.'}));
+    if(!visible.length)pluginList.append(el('p',{class:'tools-note plugin-empty',text:pluginMode==='local'?'لا توجد إضافات محلية مثبتة بعد. جرّب المثال أو استورد حزمة ZIP.':'لا توجد اختصارات أدوات.'}));
     for(const p of visible){
       const local=p.type==='local',running=currentPlugin?.id===p.id;
       const actions=[];
@@ -2095,12 +2095,12 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       el('p',{class:'tools-note',text:'الخزانة تحفظ ملفات ZIP فقط؛ التثبيت والتفعيل والتشغيل خطوات مستقلة.'})
     ])
   ]);
-  registerCard(card('الإضافات والوحدات المسجّلة (Plugins)', [
+  registerCard(card('إضافات Studio واختصارات الأدوات', [
     pluginGuide,
     el('div',{class:'plugin-manager-toolbar'},[zipButton,folderButton,el('a',{class:'btn',href:'/__studio/api/plugins/example.zip',download:'studio-theme-stats.zip',text:'تنزيل مثال SDK'}),el('button',{type:'button',class:'btn',text:'تحديث',on:{click:refreshPluginPanels}})]),
     pluginModes,pluginModeHint,
     pluginZip,pluginFolder,pluginFeedback,exampleCard,sampleUpdateHint,pluginList,pluginSlot
-  ], { id: 'bls-plugins-card', group: 'projects', icon: 'plug', accent: 'teal', subtitle: 'الوحدات المدمجة والإضافات المحلية المسجّلة في الاستوديو' }));
+  ], { id: 'bls-plugins-card', group: 'projects', icon: 'plug', accent: 'teal', subtitle: 'إضافات Studio القابلة للتثبيت، واختصارات للأدوات المدمجة' }));
   // 11. ZIP library: archive originals, separate from installed plugin state.
   const libraryList=el('div',{class:'tools-plugins-grid',id:'plugin-library-list'});
   const libraryPathDisplay=el('code',{rawText:'plugin-library/'});
@@ -2170,7 +2170,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     el('div',{class:'plugin-library-toolbar'},[libraryZipButton,libraryFolderButton,backupButton,el('button',{type:'button',class:'btn',text:'تحديث',on:{click:refreshPluginPanels}})]),
     libraryZip,libraryFolder,libraryStatus,libraryResult,libraryList,
     el('p',{class:'tools-note'},[el('span',{text:'مجلد الخزانة:'}),' ',libraryPathDisplay,' · ',el('span',{text:'فك ضغط النسخة الاحتياطية ثم استورد مجلد ZIP.'})])
-  ],{id:'bls-plugin-library-card',group:'projects',icon:'file',accent:'teal',subtitle:'أرشيف ZIP محلي مستقل عن الإضافات المثبتة'}));
+  ],{id:'bls-plugin-library-card',group:'projects',icon:'file',accent:'teal',subtitle:'أرشيف ZIP مستقل عن إضافات Studio المثبتة'}));
 
   // Returning from a native file manager or copying a ZIP on disk should not
   // require changing tabs or reloading. The periodic probe reads metadata only.

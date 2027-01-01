@@ -3075,7 +3075,7 @@ if(typeof ResizeObserver!=='undefined'){
   const navFitObserver=new ResizeObserver(queuePreviewFit);navFitObserver.observe(workspaceNav);
 }
 addEventListener('resize',queuePreviewFit);syncFrameButtons();fitFrame();
-byId('download-template').addEventListener('click',async()=>{try{const {xml}=await api('template');const url=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download='theme.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status.textContent='تعذر تنزيل القالب: '+e.message;feedback('تعذر تنزيل القالب: '+e.message,'error');}});
+byId('download-template').addEventListener('click',async()=>{try{const response=await fetch('/__studio/api/template/export',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download='blogger-theme.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status.textContent='تعذر تنزيل القالب: '+e.message;feedback('تعذر تنزيل القالب: '+e.message,'error');}});
 
 // Independent Blogger Theme Designer: b:skin variables, not widget settings.
 let customizeRevision='', customizeVars=[],customizeBusy=false,customizeLoading=false,customizeRequest=0,additionalCssOriginal='',additionalCssAvailable=false;
