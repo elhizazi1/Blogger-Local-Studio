@@ -289,13 +289,19 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       else if (input.author && typeof input.author === 'object' && typeof input.author.name === 'string' && input.author.name.length <= 120) author = input.author;
       else throw bad('author');
     }
-    // A date input cannot display an ISO time or timezone. Retain the original
-    // timestamp when the editor's calendar day did not change.
+    // Old clients supply the calendar day only. Keep exact imported timestamps
+    // when unchanged; an explicit clock value can opt into an ISO offset.
     const oldDate=typeof previous?.published==='string'?previous.published.slice(0,10):null;
-    const published=oldDate===input.published?previous.published:input.published;
+    let published=oldDate===input.published?previous.published:input.published;
+    if(input.publishedAt!==undefined){
+      if(input.publishedAt==='')published=input.published;
+      else if(typeof input.publishedAt==='string'&&input.publishedAt.slice(0,10)===input.published&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:00(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.test(input.publishedAt)&&Number.isFinite(Date.parse(input.publishedAt)))published=input.publishedAt;
+      else throw bad('publication time');
+    }
+    if(input.metaDescription!==undefined&&(typeof input.metaDescription!=='string'||input.metaDescription.length>500))throw bad('metaDescription');
     const summary=input.summary;
     const snippet=previous&&summary!==(previous.summary||'')?{snippet:summary||undefined}:{};
-    return {title,summary,...snippet,labels:input.labels.map(v=>v.trim()).filter(Boolean),published,url,
+    return {title,summary,...snippet,...(input.metaDescription!==undefined?{metaDescription:input.metaDescription}:{}),labels:input.labels.map(v=>v.trim()).filter(Boolean),published,url,
       ...(input.body!==undefined?{body:input.body}:{}),
       ...(status!==undefined?{status}:{}),
       ...(draft!==undefined?{draft}:{}),
@@ -303,6 +309,16 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       ...(allowComments!==undefined?{allowComments}:{}),
       ...(featuredImage!==undefined?{featuredImage}:{}),
       ...(author!==undefined?{author}:{})};
+  };
+  const validatePage=(input,pages,previous=null)=>{
+    const title=cleanText(input?.title,'page title',200);
+    const url=cleanText(input?.url,'page URL',200);
+    if(!/^\/p\/[a-z0-9][a-z0-9_-]*(?:\.html)?$/i.test(url))throw Object.assign(new Error('Page URL must look like /p/about.html'),{status:400});
+    if(pages.some(p=>p.url===url&&p!==previous))throw Object.assign(new Error('Duplicate page URL'),{status:400});
+    if(input.body!==undefined&&(typeof input.body!=='string'||input.body.length>100000))throw Object.assign(new Error('Invalid body'),{status:400});
+    if(input.draft!==undefined&&typeof input.draft!=='boolean')throw Object.assign(new Error('Invalid draft status'),{status:400});
+    if(input.metaDescription!==undefined&&(typeof input.metaDescription!=='string'||input.metaDescription.length>500))throw Object.assign(new Error('Invalid metaDescription'),{status:400});
+    return {title,url,body:input.body??previous?.body??'',draft:input.draft??previous?.draft??false,...(input.metaDescription!==undefined?{metaDescription:input.metaDescription}:{})};
   };
   const readTemplateReport = xml => {
     if (typeof xml !== 'string' || !xml.trim() || Buffer.byteLength(xml) > MAX_TEMPLATE_BYTES) {
@@ -428,7 +444,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       catch { response.writeHead(404); response.end('Not found'); }
       return;
     }
-    const module = /^\/__studio\/modules\/(feed-inspector|resource-inspector|studio-extras|layout-widget-editor)\.js$/.exec(url.pathname);
+    const module = /^\/__studio\/modules\/(feed-inspector|resource-inspector|studio-extras|layout-widget-editor|local-content-editor)\.js$/.exec(url.pathname);
     if (module) {
       if (!['GET','HEAD'].includes(request.method)) {response.writeHead(405,{Allow:'GET, HEAD'});response.end();return;}
       try {
@@ -815,6 +831,33 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           });
           notify(); sendJSON(response, 200, result); return;
         }
+        // Unsaved content preview. Only read the current template and a fresh
+        // database snapshot; never persist the candidate, execute scripts, or
+        // contact Blogger. The dashboard displays a network-disabled snapshot.
+        if (url.pathname === '/__studio/api/content/preview' && request.method === 'POST') {
+          if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||'')) {sendJSON(response,415,{error:'Content preview requires JSON'});return;}
+          const input=await readBody(request);
+          if(!input||!['post','page'].includes(input.kind)||!input.content||typeof input.content!=='object'||Array.isArray(input.content)||!(input.id==null||typeof input.id==='string'))throw Object.assign(new Error('Invalid content preview'),{status:400});
+          const result=await save(async()=>{
+            const [xml,db]=await Promise.all([readFile(template,'utf8'),readDatabase()]);
+            const post=input.kind==='post',list=post?db.posts:(db.pages??=[]);
+            const index=input.id==null?-1:list.findIndex(item=>String(item.id)===input.id);
+            if(input.id!=null&&(index<0||list.some((item,i)=>i!==index&&String(item.id)===input.id)))throw Object.assign(new Error('Content changed; reopen the editor'),{status:409});
+            const previous=index<0?null:list[index];
+            const fields=post?validatePost(input.content,list,previous):validatePage(input.content,list,previous);
+            const item={...(previous||{id:randomUUID()}),...fields};
+            if(index<0)list.push(item);else list[index]=item;
+            const base=resolvePreviewOrigin(request.headers.host);
+            const page=new URL(item.url,base||'http://localhost');page.searchParams.set('preview','1');
+            if(input.mobile===true)page.searchParams.set('m','1');
+            const lang=previewLanguage(input.language);
+            const scope=previewScope(db,page,request,xml,base);
+            if(scope.view.isError)throw Object.assign(new Error('Content preview unavailable'),{status:422});
+            const html=renderTemplate(xml,scope,{lenient:true,diagnostics:[],localCaptionImages:db.localCaptionImages,previewDocumentLanguage:lang,allowCdnScripts:false,allowTranslate:false});
+            return {html,language:lang||scope.blog.language||'en',direction:String(lang||scope.blog.language||'en').toLowerCase().startsWith('ar')?'rtl':scope.blog.languageDirection||'ltr'};
+          });
+          sendJSON(response,200,result);return;
+        }
         if (url.pathname === '/__studio/api/posts' && request.method === 'POST') {
           const input = await readBody(request);
           const result = await save(async () => { const db = await readDatabase(); const fields = validatePost(input, db.posts); const post = { id: randomUUID(), ...fields }; db.posts.push(post); await persist(db); return post; }); notify(); sendJSON(response, 201, result); return;
@@ -833,12 +876,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const result = await save(async () => {
             const db = await readDatabase();
             db.pages = Array.isArray(db.pages) ? db.pages : [];
-            const title = cleanText(input?.title, 'page title', 200);
-            const pageUrl = cleanText(input?.url, 'page URL', 200);
-            if (!/^\/p\/[a-z0-9][a-z0-9_-]*(?:\.html)?$/i.test(pageUrl)) throw Object.assign(new Error('Page URL must look like /p/about.html'), {status:400});
-            if (db.pages.some(p => p.url === pageUrl)) throw Object.assign(new Error('Duplicate page URL'), {status:400});
-            const body = typeof input?.body === 'string' && input.body.length <= 100000 ? input.body : '';
-            const page = { id: randomUUID(), title, url: pageUrl, body, draft: Boolean(input?.draft), published: new Date().toISOString().slice(0, 10) };
+            const page={id:randomUUID(),...validatePage(input,db.pages),published:new Date().toISOString().slice(0,10)};
             db.pages.push(page); await persist(db); return page;
           });
           notify(); sendJSON(response, 201, result); return;
@@ -852,13 +890,9 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             const targetId = decodeURIComponent(pageMatch[1]);
             const idx = db.pages.findIndex(p => String(p.id) === targetId);
             if (idx < 0) throw Object.assign(new Error('Page not found'), {status:404});
+            if(db.pages.some((p,i)=>i!==idx&&String(p.id)===targetId))throw Object.assign(new Error('Ambiguous page ID; repair duplicate identifiers before editing'),{status:409});
             if (request.method === 'DELETE') { const [removed] = db.pages.splice(idx, 1); await persist(db); return { id: removed.id, deleted: true }; }
-            const title = cleanText(input?.title, 'page title', 200);
-            const pageUrl = cleanText(input?.url, 'page URL', 200);
-            if (!/^\/p\/[a-z0-9][a-z0-9_-]*(?:\.html)?$/i.test(pageUrl)) throw Object.assign(new Error('Page URL must look like /p/about.html'), {status:400});
-            if (db.pages.some((p, i) => i !== idx && p.url === pageUrl)) throw Object.assign(new Error('Duplicate page URL'), {status:400});
-            const body = typeof input?.body === 'string' && input.body.length <= 100000 ? input.body : db.pages[idx].body || '';
-            db.pages[idx] = { ...db.pages[idx], title, url: pageUrl, body, ...(input?.draft === undefined ? {} : { draft: Boolean(input.draft) }) };
+            db.pages[idx]={...db.pages[idx],...validatePage(input,db.pages,db.pages[idx])};
             await persist(db); return db.pages[idx];
           });
           notify(); sendJSON(response, 200, result); return;

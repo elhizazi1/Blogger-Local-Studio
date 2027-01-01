@@ -236,7 +236,7 @@ function extractErrorLine(err) {
 
 const formatMs = ms => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 
-export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},translationWorkspaceChanged=()=>{},initialXmlRecoveryLock=false,openThemeImport=()=>{}}={}) {
+export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},translationWorkspaceChanged=()=>{},initialXmlRecoveryLock=false,openThemeImport=()=>{},openLocalPages=()=>{},hasLocalContentEdits=()=>false}={}) {
   container.textContent = '';
 
   const notice = el('div', { class: 'tools-status', role: 'status', 'data-tone': '' }, ['جاهز.']);
@@ -865,62 +865,11 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     el('button', {type:'button',id:'open-layout-widget-editor',class:'btn block',text:'فتح التخطيط',on:{click:()=>document.querySelector('[data-tab="layout"]')?.click()}})
   ], { id: 'bls-layout-shortcut-card', group: 'content', icon: 'layout', subtitle: 'إضافة أدوات Blogger ونسخها وحذفها في محرر التخطيط' }));
 
-  // 6. Static Pages Manager (paired fields + parallel buttons)
-  const pageList = el('div', { class: 'tools-list' });
-  const pTitle = el('input', { type: 'text', placeholder: 'عنوان الصفحة' });
-  const pUrl = el('input', { type: 'text', placeholder: '/p/contact.html', dir: 'ltr' });
-  const pBody = el('textarea', { rows: 3, placeholder: 'محتوى الصفحة (HTML بسيط)' });
-  let editingPageId = null,pageBusy=false,pageLoadSerial=0,pageBaseline='';
-  const pageSnapshot=()=>JSON.stringify([pTitle.value,pUrl.value,pBody.value]);
-  const pageDirty=()=>pageSnapshot()!==pageBaseline;
-  pageBaseline=pageSnapshot();
-  const permitPageDiscard=()=>!pageDirty()||confirm(t('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟'));
-  const pageLock=busy=>{pageBusy=busy;for(const node of [pTitle,pUrl,pBody,pSaveBtn,pCancelBtn,...pageList.querySelectorAll('button')])node.disabled=busy;};
-  const pSaveBtn = el('button', { type: 'button', class: 'btn primary', text: 'إضافة صفحة' });
-  const pCancelBtn = el('button', { type: 'button', class: 'btn', text: 'إلغاء', title: 'إلغاء التعديل', style: 'display:none', on: { click: () => {
-    if(pageBusy||!permitPageDiscard())return;editingPageId = null; pTitle.value = pUrl.value = pBody.value = '';pageBaseline=pageSnapshot();
-    pSaveBtn.textContent = 'إضافة صفحة'; pCancelBtn.style.display = 'none';
-  } } });
-  pSaveBtn.addEventListener('click', async () => {
-    if(pageBusy)return;pageLock(true);
-    try {
-      if (editingPageId) {
-        await api('pages/' + encodeURIComponent(editingPageId), 'PUT', { title: pTitle.value, url: pUrl.value, body: pBody.value });
-        say('تم تحديث الصفحة.');
-      } else {
-        await api('pages', 'POST', { title: pTitle.value, url: pUrl.value, body: pBody.value });
-        say('تمت إضافة الصفحة.');
-      }
-      editingPageId = null; pTitle.value = pUrl.value = pBody.value = '';pageBaseline=pageSnapshot();
-      pSaveBtn.textContent = 'إضافة صفحة'; pCancelBtn.style.display = 'none';
-      await loadPages();
-    } catch (e) { say(e.message, 'error'); }finally{pageLock(false);}
-  });
-  const loadPages = async () => {
-    const serial=++pageLoadSerial;try {
-      const { pages } = await api('pages');if(serial!==pageLoadSerial)return;
-      pageList.textContent = '';
-      for (const p of pages) {
-        pageList.appendChild(el('div', { class: 'tools-item' }, [
-          el('span', { class: 'tools-item-label', rawText: `${p.title} (${p.url})` }),
-          el('div', { class: 'tools-item-actions' }, [
-            el('button', { type: 'button', class: 'btn', text: 'تعديل', on: { click: () => {
-              if(pageBusy||!permitPageDiscard())return;editingPageId = p.id; pTitle.value = p.title || ''; pUrl.value = p.url || ''; pBody.value = p.body || '';pageBaseline=pageSnapshot();
-              pSaveBtn.textContent = 'حفظ'; pCancelBtn.style.display = '';
-            } } }),
-            el('button', { type: 'button', class: 'btn danger', text: 'حذف', on: { click: async () => {if(pageBusy||!confirm(t('هل تريد حذف هذه الصفحة المحلية؟')+'\n'+p.title))return;pageLock(true);try{await api('pages/'+encodeURIComponent(p.id),'DELETE');if(editingPageId===p.id){editingPageId=null;pTitle.value=pUrl.value=pBody.value='';pageBaseline=pageSnapshot();pSaveBtn.textContent='إضافة صفحة';pCancelBtn.style.display='none';}await loadPages();say('تم حذف الصفحة.');}catch(e){say(e.message,'error');}finally{pageLock(false);} } } })
-          ])
-        ]));
-      }
-      if(pageBusy)pageLock(true);
-    } catch (e) { say(e.message, 'error'); }
-  };
+  // 6. Local static pages now use the dedicated content editor; this is
+  // only a shortcut, not a second form with independent draft state.
   registerCard(card('إدارة الصفحات الثابتة (/p/...)', [
-    el('div', { class: 'tools-fields' }, [pTitle, pUrl]),
-    pBody,
-    el('div', { class: 'btn-flow' }, [pSaveBtn, pCancelBtn, el('button', { type: 'button', class: 'btn', text: 'تحديث', on: { click: loadPages } })]),
-    pageList
-  ], { id: 'bls-pages-card', group: 'content', icon: 'file', subtitle: 'إنشاء وتحرير وحذف الصفحات الثابتة المحلية' }));
+    el('button',{type:'button',class:'btn primary block',text:'فتح محرر الصفحات',on:{click:openLocalPages}})
+  ], {id:'bls-pages-card',group:'content',icon:'file',subtitle:'إنشاء وتحرير وحذف الصفحات الثابتة المحلية'}));
 
   // 7. Comments Manager (2x2 paired fields + proportional button row)
   const comList = el('div', { class: 'tools-list' });
@@ -985,10 +934,9 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     comList
   ], { id: 'bls-comments-card', group: 'content', icon: 'chat', subtitle: 'إدارة التعليقات التجريبية والردود المتداخلة لكل مقال' }));
 
-  const canReplaceLocalForms=()=>!pageBusy&&!commentBusy&&(!(pageDirty()||commentDirty())||confirm(t('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟')))&&canReplaceContent();
-  const lockContentReplacement=busy=>{pageLock(busy);commentLock(busy);setContentReplacing(busy);};
+  const canReplaceLocalForms=()=>!commentBusy&&(!commentDirty()||confirm(t('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟')))&&canReplaceContent();
+  const lockContentReplacement=busy=>{commentLock(busy);setContentReplacing(busy);};
   const clearLocalForms=()=>{
-    editingPageId=null;pTitle.value=pUrl.value=pBody.value='';pageBaseline=pageSnapshot();pSaveBtn.textContent='إضافة صفحة';pCancelBtn.style.display='none';
     editingCommentId=null;cPost.value=cAuthor.value=cBody.value=cReply.value='';commentBaseline=commentSnapshot();cSaveBtn.textContent='إضافة تعليق';cCancelBtn.style.display='none';commentLock(commentBusy);
     contentReplaced();
   };
@@ -1069,7 +1017,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
         bImportWarnings.replaceChildren(...warnings.map(w=>el('li',{'data-tone':'warn'},[el('span',{text:diagnosticSource(typeof w==='string'?w:JSON.stringify(w))})])));
         bImportWarnings.hidden=false;
       }
-      clearLocalForms();loadPages();loadComments();readProjectFiles({force:true});return r;
+      clearLocalForms();loadComments();readProjectFiles({force:true});return r;
     }catch(e){const error=diagnosticSource(e.message);showPluginFeedback(bImportFeedback,error,'error');say(error,'error',{toast:!progress?.active});progress?.update(error,{tone:'error',duration:8000});return null;}
     finally{bloggerImportBusy=false;lockContentReplacement(false);button.disabled=false;button.textContent=buttonLabel;syncBlogControls();}
   };
@@ -1697,7 +1645,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
           el('div', { class: 'tools-item-actions' }, [
             w.active ? el('span', { class: 'tools-badge', 'data-tone': 'ok', text: 'نشط' }) : null,
             el('button', { type: 'button', class: 'btn', text: 'تبديل', on: { click: async () => {
-              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();translationWorkspaceChanged();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadPages(); loadComments(); }
+              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();translationWorkspaceChanged();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadComments(); }
               catch (e) { say(e.message, 'error'); }finally{lockContentReplacement(false);}
             } } }),
             el('button', { type: 'button', class: 'btn ghost-danger', text: 'حذف', title: 'حذف المشروع المحلي', on: { click: async event => {
@@ -2220,7 +2168,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       showPluginFeedback(projectFileFeedback,message(outcome),'ok');
       if(mutation&&outcome.kind==='theme'){loadXml({force:true});loadHistory();projectSwitched();}
       else if(mutation&&outcome.kind==='plugin'){await refreshPluginPanels();}
-      else if(mutation&&['posts','pages','blog'].includes(outcome.kind)){if(outcome.kind==='blog')clearLocalForms();loadPages();loadComments();}
+      else if(mutation&&['posts','pages','blog'].includes(outcome.kind)){if(outcome.kind==='blog')clearLocalForms();loadComments();}
     }catch(e){showPluginFeedback(projectFileFeedback,e.message,'error');}
     finally{projectFileBusy=false;if(replaceContent)lockContentReplacement(false);syncProjectButtons();}
   };
@@ -2264,9 +2212,9 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   };
   return {
     hasXmlEdits:xmlDirty,confirmXmlDiscard,lockXmlRecovery,unlockXmlRecovery,refreshRestoredXml:()=>Promise.allSettled([loadXml({force:true}),loadHistory()]),templateReplaced:()=>loadXml({force:true}),
-    hasUnsavedEdits:()=>xmlDirty()||pageDirty()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
+    hasUnsavedEdits:()=>xmlDirty()||hasLocalContentEdits()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
     refresh() {
-      return Promise.allSettled([loadXml,loadHistory,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
+      return Promise.allSettled([loadXml,loadHistory,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
     }
   };
 }

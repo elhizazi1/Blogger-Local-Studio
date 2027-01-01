@@ -128,3 +128,58 @@ test('numeric IDs supported by local content imports remain editable and deletab
  assert.equal(removed.status,200);assert.equal((await removed.json()).id,12345);
  assert.ok(!(await (await call('/__studio/api/data')).json()).posts.some(p=>p.id===12345));
 }));
+
+test('unsaved post and page preview renders the active theme without saving or altering draft visibility',()=>fixture(async({call,root})=>{
+ const file=join(root,'fixtures/data/blog.json'),theme=join(root,'fixtures/theme.xml');
+ const before=await readFile(file,'utf8');
+ const post={title:'Uncommitted article',summary:'Preview only',url:'/2027/01/uncommitted.html',published:'2027-01-01',labels:['Private label'],status:'draft',draft:true,body:'<p>Only in the private editor preview</p>'};
+ const page={title:'Uncommitted page',url:'/p/uncommitted.html',draft:true,body:'<p>Page only in the private editor preview</p>'};
+ for(const [kind,content] of [['post',post],['page',page]]){
+  const result=await call('/__studio/api/content/preview','POST',{kind,id:null,content,mobile:true,language:'en'});
+  assert.equal(result.status,200,await result.clone().text());
+  assert.match((await result.json()).html,/private editor preview/);
+  assert.equal(await readFile(file,'utf8'),before);
+  assert.equal((await call(content.url)).status,404);
+  assert.equal((await call(content.url+'?preview=1')).status,404);
+ }
+ const existing=JSON.parse(before).posts[0];
+ const preview=await call('/__studio/api/content/preview','POST',{kind:'post',id:String(existing.id),content:{...post,url:existing.url,title:'Edited but not saved'}});
+ assert.equal(preview.status,200);assert.match((await preview.json()).html,/Edited but not saved/);
+ assert.equal(await readFile(file,'utf8'),before);
+ assert.doesNotMatch(await (await call(existing.url)).text(),/Edited but not saved/);
+ assert.equal((await call('/__studio/api/content/preview','POST',{kind:'post',id:'unknown',content:post})).status,409);
+ assert.equal((await call('/__studio/api/content/preview','POST',{kind:'post',id:null,content:{...post,url:existing.url}})).status,400);
+ assert.equal((await call('/__studio/api/content/preview','POST',{kind:'page',content:page},{Origin:'https://attacker.example'})).status,403);
+ assert.equal(await readFile(file,'utf8'),before);
+}));
+
+test('local page edits reject oversized bodies, preserve existing metadata and handle imported numeric IDs',()=>fixture(async({call,root})=>{
+ const file=join(root,'fixtures/data/blog.json'),db=JSON.parse(await readFile(file,'utf8'));
+ const page={id:987,title:'Imported page',url:'/p/imported.html',body:'<p>Original</p>',draft:true,published:'2020-01-02',author:{name:'Imported'},other:'untouched'};
+ db.pages=[page];await writeFile(file,JSON.stringify(db));
+ const before=await readFile(file,'utf8'),path='/__studio/api/pages/987';
+ assert.equal((await call(path,'PUT',{title:'Edit',url:page.url,body:'x'.repeat(100001)})).status,400);
+ assert.equal(await readFile(file,'utf8'),before);
+ const updated=await call(path,'PUT',{title:'Edit',url:page.url,body:'<p>Changed</p>'});
+ assert.equal(updated.status,200);assert.deepEqual(await updated.json(),{...page,title:'Edit',body:'<p>Changed</p>'});
+ const dup=JSON.parse(await readFile(file,'utf8'));dup.pages.push({...page,id:'987',url:'/p/second.html'});
+ const duplicate=JSON.stringify(dup);await writeFile(file,duplicate);
+ assert.equal((await call(path,'DELETE')).status,409);assert.equal(await readFile(file,'utf8'),duplicate);
+}));
+
+test('explicit local publication clock and search description persist without changing an unchanged imported timestamp',()=>fixture(async({call,root})=>{
+ const file=join(root,'fixtures/data/blog.json'),db=JSON.parse(await readFile(file,'utf8'));
+ const old={...db.posts[0],published:'2026-11-07T16:27:51+01:00',metaDescription:'Old description',location:{name:'Preserve location'}};
+ db.posts[0]=old;await writeFile(file,JSON.stringify(db));
+ const post={title:old.title,url:old.url,summary:old.summary||'',labels:old.labels||[],body:old.body||'',published:'2026-11-07'};
+ const path='/__studio/api/posts/'+encodeURIComponent(old.id);
+ assert.equal((await call(path,'PUT',post)).status,200);
+ let item=(await (await call('/__studio/api/data')).json()).posts[0];assert.equal(item.published,old.published);assert.equal(item.metaDescription,old.metaDescription);assert.deepEqual(item.location,old.location);
+ assert.equal((await call(path,'PUT',{...post,publishedAt:'2026-11-08T18:45:00+01:00'})).status,400);
+ assert.equal((await call(path,'PUT',{...post,publishedAt:'2026-11-07T18:45:00+01:00',metaDescription:'New local description'})).status,200);
+ item=(await (await call('/__studio/api/data')).json()).posts[0];assert.equal(item.published,'2026-11-07T18:45:00+01:00');assert.equal(item.metaDescription,'New local description');assert.deepEqual(item.location,old.location);
+ assert.equal((await call(path,'PUT',{...post,publishedAt:''})).status,200);
+ assert.equal((await (await call('/__studio/api/data')).json()).posts[0].published,'2026-11-07');
+ const created=await call('/__studio/api/pages','POST',{title:'Description page',url:'/p/description-page.html',body:'<p>Test</p>',draft:true,metaDescription:'Local page search description'});
+ assert.equal(created.status,201);assert.equal((await created.json()).metaDescription,'Local page search description');
+}));

@@ -12,9 +12,13 @@ test('dashboard uses adaptive theme tokens', () => {
   assert.match(html, /prefers-color-scheme:dark/);
   assert.match(html, /background:var\(--field\)/);
 });
-test('dashboard protects unsaved post edits', () => {
-  assert.match(html, /function allowDiscard\(\)/);
-  assert.match(html, /beforeunload/);
+test('dashboard protects unsaved post and page edits on Back, navigation, content replacement and browser unload', () => {
+  assert.match(html,/function allowDiscard\(kind='post'\)\{return !\(kind==='page'\?pageDirty:postDirty\)\|\|confirm/);
+  assert.match(html,/if\(!force&&\(localEditorBusy\|\|!allowDiscard\(kind\)\)\)return/);
+  assert.match(html,/beforeunload[\s\S]{0,120}postDirty\|\|pageDirty/);
+  assert.match(html,/canReplaceContent:\(\)=>!localEditorBusy&&\(\!\(postDirty\|\|pageDirty\|\|settingsDirty\)/);
+  assert.match(html,/if\(postEditorOpen&&!preserve\)fillPost\(\)/);
+  assert.match(html,/if\(pageEditorOpen&&!pageDirty\)fillPage\(\)/);
 });
 test('dashboard understands deep links from the preview Studio bar', () => {
   assert.match(html, /function parseHash\(\)/);
@@ -72,12 +76,16 @@ test('preview and toast geometry updates are queued outside ResizeObserver deliv
  assert.doesNotMatch(html,/new ResizeObserver\(fitFrame\)/);
 });
 
-test('large post selectors and highlighted page context are mounted only when used',()=>{
- assert.match(html,/if\(tab==='posts'\)queueMicrotask\(\(\)=>\{if\(postOptionsPending\)renderPosts\(\);\}\)/);
+test('large local content lists are bounded and page context is mounted only when used',()=>{
+ assert.match(html,/if\(tab==='posts'\)queueMicrotask\(\(\)=>renderPosts\(\)\)/);
+ assert.match(html,/if\(!document.querySelector\('\[data-section="posts"\]'\).classList.contains\('active'\)\)return/);
+ assert.match(html,/if\(localOpen\(kind\)\|\|localContentKind!==kind/);
+ assert.match(html,/LOCAL_CONTENT_LIMIT=20/);
+ assert.match(html,/list.slice\(localLibraryIndex\[kind\]\*LOCAL_CONTENT_LIMIT,\(localLibraryIndex\[kind\]\+1\)\*LOCAL_CONTENT_LIMIT\)/);
+ assert.doesNotMatch(html,/id="post-select"/);
  assert.match(html,/if\(tab==='inspector'\)queueMicrotask\(\(\)=>\{flushInspectorChoices\(\);paintContextJson\(\);\}\)/);
  assert.match(html,/!contextJsonPending\|\|!jsonPanel.open/);
  assert.match(html,/jsonPanel.addEventListener\('toggle',paintContextJson\)/);
- assert.match(html,/select.replaceChildren\(fragment\);postOptionsData=database.posts/);
  assert.match(html,/list.replaceChildren\(fragment\)/);
 });
 

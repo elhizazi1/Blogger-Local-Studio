@@ -1,5 +1,6 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#fffdfc"><title>Blogger Local Studio | Context Inspector</title><link rel="icon" href="/__studio/brand/favicon.ico" sizes="any"><link rel="icon" href="/__studio/brand/oauth-logo.png" type="image/png" sizes="120x120"><link rel="icon" href="/__studio/brand/logo.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="/__studio/brand/apple-touch-icon.png" sizes="180x180">
 <script src="/__studio/i18n.js" data-hide-until-ready></script>
+<script src="/__studio/modules/local-content-editor.js"></script>
 <script id="studio-theme-history">
 /* Local, bounded appearance edit history. No network calls or XML writes. */
 (function (global) {
@@ -1226,6 +1227,41 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 @keyframes blogger-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .blogger-editor{display:grid;gap:11px;min-width:0;margin-block-start:10px}
 .blogger-edit-box{display:grid;gap:8px;border-top:1px solid var(--line);margin-top:10px;padding-top:2px;min-width:0}
+/* Local content is a separate list/editor workflow; use the existing Studio tokens. */
+.local-content-switch{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:10px 14px}
+.local-content-library,.local-content-edit{display:grid;gap:10px;min-width:0}
+.local-content-switch button{flex:1}
+.local-content-library[hidden],.local-content-edit[hidden],#local-post-panel[hidden],#local-page-panel[hidden],.local-content-box [hidden],.local-library-pager[hidden],.local-content-actions [hidden],#content-preview-frame[hidden]{display:none!important}
+.local-library-head,.local-editor-head{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;min-width:0}
+.local-library-head select{margin:0}
+.local-library-list{display:grid;gap:7px;min-width:0}
+.local-library-row{display:flex;gap:8px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--surface)}
+.local-library-open{flex:1;min-width:0;display:grid;gap:5px;text-align:start;border:0;background:none;color:var(--fg);font:inherit;cursor:pointer;padding:3px 0}
+.local-library-open strong,.local-library-open small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.local-library-open small{font-size:11px;color:var(--muted)}
+.local-library-status{font-size:11px;color:var(--accent-strong);padding:4px 6px;border-radius:4px;background:var(--accent-soft);white-space:nowrap}
+.local-library-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-block:3px}
+.local-content-edit>label,.local-editor-settings label{margin-block:0 2px}
+.local-editor-settings.grid{margin:0;gap:10px}
+.local-content-box{display:grid;gap:0;min-width:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.local-content-modes{width:auto;grid-template-columns:repeat(2,minmax(0,1fr));margin:5px}
+.local-content-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:5px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.local-content-toolbar .blogger-editor-tool{min-width:32px;min-height:34px}
+.local-content-box .local-content-source,.local-content-compose{box-sizing:border-box;min-height:clamp(180px,35vh,370px);width:100%;padding:12px;min-width:0;overflow-wrap:anywhere;background:var(--surface);border:0;border-radius:0;color:var(--fg);margin:0;resize:vertical}
+.local-content-box .local-content-source{font:13px/1.6 ui-monospace,monospace}
+.local-content-compose{font:inherit;font-size:15px;line-height:1.65;white-space:pre-wrap;outline:none;overflow:auto}
+.local-content-compose:focus{outline:1px solid var(--accent);outline-offset:-1px}
+.local-content-box output,.local-content-help{padding:5px 10px;margin:0;text-align:end}
+.local-content-actions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.local-content-actions>.btn{margin-inline-start:0!important;min-width:0;white-space:normal!important;padding-inline:8px!important}
+.local-editor-main{display:grid;gap:8px;min-width:0}
+.local-editor-main>label{margin:0}
+@media(min-width:1000px){.local-content-edit{grid-template-columns:minmax(0,1fr) minmax(280px,350px);align-items:start}.local-editor-head,.local-content-actions{grid-column:1/-1}.local-content-edit .local-editor-settings.grid{grid-template-columns:minmax(0,1fr)}.local-content-edit .local-content-source,.local-content-edit .local-content-compose{min-height:430px}}
+#content-preview-dialog{width:min(94vw,900px);max-width:94vw;max-height:90dvh;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.local-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.local-preview-heading h3{margin:0}
+#content-preview-frame{width:100%;height:min(62dvh,650px);display:block;border:1px solid var(--line);border-radius:6px;background:#fff}
+@media(max-width:420px){.local-content-toolbar .blogger-editor-tool{min-width:29px;min-height:32px}.local-content-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .blogger-editor-field{display:grid;gap:6px;min-width:0;margin:0}
 .blogger-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .blogger-editor-label{font-size:12px;font-weight:650;color:var(--fg)}
@@ -1621,7 +1657,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <button type="button" data-tab="layout"><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg><span>التخطيط</span></button>
 <button type="button" data-tab="customize"><svg class="ic" aria-hidden="true"><use href="#i-adjust"/></svg><span>تخصيص المظهر</span></button>
 <button type="button" id="mobile-more" class="mobile-more" aria-expanded="false" aria-label="المزيد من أقسام الاستوديو"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>المزيد</span></button>
-<button type="button" data-secondary data-tab="posts"><svg class="ic" aria-hidden="true"><use href="#i-posts"/></svg><span>المقالات</span></button>
+<button type="button" data-secondary data-tab="posts"><svg class="ic" aria-hidden="true"><use href="#i-posts"/></svg><span>المقالات والصفحات</span></button>
 <button type="button" data-secondary data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>الإعدادات</span></button>
 <button type="button" data-secondary data-tab="inspector"><svg class="ic" aria-hidden="true"><use href="#i-inspector"/></svg><span>فحص السياق</span></button>
 <button type="button" data-secondary data-tab="templates"><svg class="ic" aria-hidden="true"><use href="#i-templates"/></svg><span>القوالب</span></button>
@@ -1671,21 +1707,55 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 </section>
 
 <section class="panel" data-section="posts">
-<div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-posts"/></svg>المقالات التجريبية</h2></div>
-<label for="post-select">اختر مقالاً أو أنشئ مقالاً جديداً</label><select id="post-select"></select>
-<div class="grid">
-<div><label for="post-title">العنوان</label><input id="post-title"></div>
-<div><label for="post-url">المسار (/posts/... أو /YYYY/MM/slug.html)</label><input id="post-url" dir="ltr"></div>
-<div><label for="post-published">تاريخ النشر</label><input id="post-published" type="date"></div>
-<div><label for="post-labels">التصنيفات (مفصولة بفاصلة)</label><input id="post-labels"></div>
-<div><label for="post-status">حالة المقال</label><select id="post-status"><option value="published">منشور (published)</option><option value="draft">مسودة (draft)</option><option value="scheduled">مجدول (scheduled)</option><option value="private">خاص (private)</option></select></div>
-<div><label for="post-author">الكاتب</label><input id="post-author"></div>
+<div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-posts"/></svg>المقالات والصفحات</h2></div>
+<p class="lead">حرّر محتوى المشروع محلياً؛ لا تُرسل أي تغييرات إلى Blogger. للنشر الحقيقي استخدم حساب Blogger من أدوات التطوير.</p>
+<div class="seg local-content-switch" role="group" aria-label="نوع المحتوى">
+<button type="button" id="local-content-posts" aria-pressed="true">المقالات</button><button type="button" id="local-content-pages" aria-pressed="false">الصفحات</button>
+</div>
+<div id="local-post-panel">
+<div id="post-library" class="local-content-library">
+<div class="local-library-head"><button id="new-post" class="btn primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>مقال جديد</button><select id="post-filter" aria-label="حالة المقال"><option value="">الكل</option><option value="published">منشور</option><option value="draft">مسودة</option><option value="scheduled">مجدول</option><option value="private">خاص</option></select></div>
+<input id="post-search" type="search" placeholder="ابحث في المقالات…" aria-label="ابحث في المقالات…">
+<div id="post-library-list" class="local-library-list"></div>
+<div id="post-library-pager" class="local-library-pager" hidden><button id="post-library-prev" type="button" class="btn">السابق</button><output id="post-library-count" dir="ltr" data-no-i18n></output><button id="post-library-next" type="button" class="btn">التالي</button></div>
+</div>
+<div id="local-post-editor" class="local-content-edit" hidden>
+<div class="local-editor-head"><button type="button" id="back-post" class="btn">العودة إلى القائمة</button><button type="button" id="preview-post" class="btn"><svg class="ic" aria-hidden="true"><use href="#i-preview"/></svg>معاينة</button></div>
+<div class="local-editor-main"><label for="post-title">العنوان</label><input id="post-title" maxlength="200" dir="auto">
+<label for="post-body">محتوى المقال</label><textarea id="post-body" dir="auto"></textarea></div>
+<details class="blogger-editor-options" open><summary>إعدادات المقال</summary>
+<div class="blogger-editor-settings grid local-editor-settings">
+<div><label for="post-labels">التصنيفات (مفصولة بفاصلة)</label><input id="post-labels" dir="auto"><div id="post-label-suggestions" class="blogger-label-suggestions"></div></div>
+<div><label for="post-published">تاريخ النشر</label><input id="post-published" type="date" dir="ltr"></div><div><label for="post-time">وقت النشر (اختياري)</label><input id="post-time" type="time" dir="ltr"></div>
+<div><label for="post-url">الرابط الدائم</label><input id="post-url" dir="ltr" placeholder="تلقائي"></div>
+<div><label for="post-status">حالة المقال</label><select id="post-status"><option value="published">منشور</option><option value="draft">مسودة</option><option value="scheduled">مجدول</option><option value="private">خاص</option></select></div>
+<div><label for="post-author">الكاتب</label><input id="post-author" dir="auto"></div>
 <div><label for="post-image">الصورة البارزة (URL)</label><input id="post-image" dir="ltr"></div>
 <div><label class="check-field" for="post-allow-comments"><input id="post-allow-comments" type="checkbox" checked><span>السماح بالتعليقات</span></label></div>
-<div class="wide"><label for="post-body">نص المقال الكامل (HTML)</label><textarea id="post-body" dir="auto"></textarea></div>
-<div class="wide"><label for="post-summary">المحتوى التجريبي / الملخص</label><textarea id="post-summary"></textarea></div>
+<div class="wide"><label for="post-summary">المحتوى التجريبي / الملخص</label><textarea id="post-summary" dir="auto"></textarea></div><div class="wide"><label for="post-description">وصف البحث</label><textarea rows="3" maxlength="500" id="post-description" dir="auto"></textarea></div>
+</div></details>
+<div class="actionbar sticky local-content-actions"><button id="revert-post" class="btn" type="button" hidden>إرجاع إلى مسودة</button><button id="save-post" class="btn primary" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span id="save-post-label">حفظ المسودة</span></button><button id="publish-post" class="btn" type="button">نشر محلياً</button><button id="delete-post" class="btn danger" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>حذف المقال</button></div>
 </div>
-<div class="actionbar sticky"><button id="new-post" class="btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>مقال جديد</button><button id="save-post" class="btn primary"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>حفظ المقال</button><button id="delete-post" class="btn danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>حذف المقال</button></div>
+</div>
+<div id="local-page-panel" hidden>
+<div id="page-library" class="local-content-library">
+<div class="local-library-head"><button id="new-page" class="btn primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>صفحة جديدة</button><select id="page-filter" aria-label="حالة الصفحة"><option value="">الكل</option><option value="published">منشور</option><option value="draft">مسودة</option></select></div>
+<input id="page-search" type="search" placeholder="ابحث في الصفحات…" aria-label="ابحث في الصفحات…">
+<div id="page-library-list" class="local-library-list"></div>
+<div id="page-library-pager" class="local-library-pager" hidden><button id="page-library-prev" type="button" class="btn">السابق</button><output id="page-library-count" dir="ltr" data-no-i18n></output><button id="page-library-next" type="button" class="btn">التالي</button></div>
+</div>
+<div id="local-page-editor" class="local-content-edit" hidden>
+<div class="local-editor-head"><button type="button" id="back-page" class="btn">العودة إلى القائمة</button><button type="button" id="preview-page" class="btn"><svg class="ic" aria-hidden="true"><use href="#i-preview"/></svg>معاينة</button></div>
+<div class="local-editor-main"><label for="page-title">عنوان الصفحة</label><input id="page-title" maxlength="200" dir="auto">
+<label for="page-body">محتوى الصفحة</label><textarea id="page-body" dir="auto"></textarea></div>
+<details class="blogger-editor-options" open><summary>إعدادات الصفحة</summary><div class="blogger-editor-settings grid local-editor-settings">
+<div><label for="page-url">الرابط الدائم</label><input id="page-url" dir="ltr" placeholder="تلقائي"></div>
+<div><label for="page-status">حالة الصفحة</label><select id="page-status"><option value="published">منشور</option><option value="draft">مسودة</option></select></div><div class="wide"><label for="page-description">وصف البحث</label><textarea rows="3" maxlength="500" id="page-description" dir="auto"></textarea></div>
+</div></details>
+<div class="actionbar sticky local-content-actions"><button id="revert-page" class="btn" type="button" hidden>إرجاع إلى مسودة</button><button id="save-page" class="btn primary" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span id="save-page-label">حفظ المسودة</span></button><button id="publish-page" class="btn" type="button">نشر محلياً</button><button id="delete-page" class="btn danger" type="button" hidden>حذف الصفحة</button></div>
+</div>
+</div>
+<dialog id="content-preview-dialog" aria-labelledby="content-preview-title"><div class="local-preview-heading"><h3 id="content-preview-title">معاينة المحتوى</h3><button type="button" id="content-preview-close" class="btn">إغلاق</button></div><p class="lead">لقطة من القالب الحالي دون حفظ. السكربتات والروابط والموارد الخارجية متوقفة لحماية المسودة.</p><p id="content-preview-status" role="status"></p><iframe id="content-preview-frame" title="معاينة المحتوى" sandbox="" referrerpolicy="no-referrer" hidden></iframe></dialog>
 </section>
 
 <section class="panel" data-section="customize">
@@ -1989,7 +2059,7 @@ function activateTab(tab){
   if(tab==='feeds')queueMicrotask(loadFeedInspector);
   if(tab==='resources')queueMicrotask(loadResourceInspector);
   if(tab==='tools')queueMicrotask(loadStudioExtras);
-  if(tab==='posts')queueMicrotask(()=>{if(postOptionsPending)renderPosts();});
+  if(tab==='posts')queueMicrotask(()=>renderPosts());
   if(tab==='inspector')queueMicrotask(()=>{flushInspectorChoices();paintContextJson();});
   if(tab==='settings')queueMicrotask(()=>loadLanguagePackPanel?.());
   window.StudioToast?.refreshPosition();
@@ -2166,18 +2236,27 @@ field.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDe
 document.querySelector('#inspector-posts').addEventListener('change',event=>{if(event.target.value)show(event.target.value);});
 show(deepLink&&(deepLink.tab==='preview'||deepLink.tab==='inspector'||deepLink.tab==='resources')&&validPath(deepLink.arg)?deepLink.arg:'/');
 
-let database={posts:[]}, selectedId=null,postDirty=false,settingsDirty=false,localEditorBusy=false,dataRequest=0;
+let database={posts:[],pages:[]}, selectedId=null,selectedPageId=null,postDirty=false,pageDirty=false,settingsDirty=false,localEditorBusy=false,dataRequest=0;
+let postEditorOpen=false,pageEditorOpen=false,localContentKind='post';
+const localLibraryIndex={post:0,page:0},LOCAL_CONTENT_LIMIT=20;
 const settingsInputs=['blog-title','blog-description','blog-meta-description','blog-author-name','blog-posts-per-page','blog-jump-link','blog-url','blog-language'];
-const postInputs=['post-title','post-url','post-published','post-labels','post-status','post-author','post-image','post-allow-comments','post-summary','post-body'];
+const postInputs=['post-title','post-url','post-published','post-time','post-labels','post-status','post-author','post-image','post-allow-comments','post-summary','post-description','post-body'];
+const pageInputs=['page-title','page-url','page-status','page-description','page-body'];
 for(const id of settingsInputs)document.getElementById(id).addEventListener('input',()=>{settingsDirty=true;});
 for(const id of postInputs)document.getElementById(id).addEventListener('input',()=>{postDirty=true;});
-window.addEventListener('beforeunload',e=>{if(postDirty||settingsDirty||layoutDirty||addDialog?.open&&widgetModal?.widget||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){e.preventDefault();e.returnValue='';}});
-function allowDiscard(){return !postDirty||confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟');}
+for(const id of pageInputs)document.getElementById(id).addEventListener('input',()=>{pageDirty=true;});
+window.addEventListener('beforeunload',e=>{if(postDirty||pageDirty||settingsDirty||layoutDirty||addDialog?.open&&widgetModal?.widget||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){e.preventDefault();e.returnValue='';}});
+function allowDiscard(kind='post'){return !(kind==='page'?pageDirty:postDirty)||confirm(StudioI18n.t('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'));}
 function lockLocalEditors(busy){
   localEditorBusy=busy;
-  for(const id of [...postInputs,...settingsInputs,'post-select','new-post','save-post','delete-post','save-blog'])document.getElementById(id).disabled=busy;
+  for(const id of [...postInputs,...pageInputs,...settingsInputs,'save-blog','local-content-posts','local-content-pages','new-post','new-page','post-filter','page-filter','post-search','page-search','back-post','back-page','preview-post','preview-page','save-post','save-page','publish-post','publish-page','revert-post','revert-page','delete-post','delete-page'])document.getElementById(id).disabled=busy;
+  for(const node of document.querySelectorAll('.local-library-list button,.local-library-pager button,#post-label-suggestions button'))node.disabled=busy;
+  postContentEditor.lock(busy);pageContentEditor.lock(busy);
+  if(!busy){updateContentActions('post');updateContentActions('page');renderLocalLibrary(localContentKind);}
 }
 const byId=id=>document.getElementById(id);
+const postContentEditor=StudioContentEditor.create(byId('post-body'),{notice:feedback});
+const pageContentEditor=StudioContentEditor.create(byId('page-body'),{notice:feedback});
 async function api(path, method='GET', body){
   const r=await fetch('/__studio/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   let value;
@@ -2233,25 +2312,107 @@ translationStop?.addEventListener('click',async()=>{
   catch(error){translationMessage('تعذّر إيقاف معاينة الترجمة.');}
   finally{translationStop.disabled=false;}
 });
-function fillPost(){const p=database.posts.find(p=>String(p.id)===selectedId);const authorText=typeof p?.author==='string'?p.author:(p?.author?.name||'');const rawStatus=String(p?.status||'').toLowerCase();const statusText=p?.draft?'draft':p?.isPrivate?'private':['draft','scheduled','private'].includes(rawStatus)?rawStatus:'published';for(const [key,value] of Object.entries({'post-title':p?.title||'','post-url':p?.url||'','post-published':(typeof p?.published==='string'?/^\d{4}-\d{2}-\d{2}/.exec(p.published)?.[0]:null)||new Date().toISOString().slice(0,10),'post-labels':p?.labels?.join(', ')||'','post-status':statusText,'post-author':authorText,'post-image':p?.featuredImage??p?.image??'','post-summary':p?.summary||'','post-body':p?.body||''}))byId(key).value=value;byId('post-allow-comments').checked=p?.allowComments!==false;}
-let postOptionsPending=true,postOptionsData=null,postMissingDraft='';
+function localPostStatus(p){
+  if(!p)return 'draft';
+  const raw=String(p.status||'').toLowerCase();
+  return p.draft?'draft':p.isPrivate?'private':['draft','scheduled','private'].includes(raw)?raw:'published';
+}
+const contentStatusText={published:'منشور',draft:'مسودة',scheduled:'مجدول',private:'خاص'};
+function localItems(kind){return kind==='post'?database.posts||[]:database.pages||[];}
+function localStatus(kind,item){return kind==='post'?localPostStatus(item):item?.draft||!item?'draft':'published';}
+function localSelected(kind){return kind==='post'?selectedId:selectedPageId;}
+function localOpen(kind){return kind==='post'?postEditorOpen:pageEditorOpen;}
+function localDirty(kind){return kind==='post'?postDirty:pageDirty;}
+function updateContentActions(kind){
+  const status=byId(kind+'-status').value,id=localSelected(kind);
+  const previous=localItems(kind).find(p=>String(p.id)===id),prevStatus=localStatus(kind,previous);
+  byId('publish-'+kind).hidden=status==='published';
+  byId('revert-'+kind).hidden=!(previous&&prevStatus!=='draft');
+  byId('delete-'+kind).hidden=!id;
+  StudioI18n.setText(byId('save-'+kind+'-label'),status==='draft'?'حفظ المسودة':status==='published'?'تحديث محلي':'حفظ محلي');
+}
+function renderLocalLabels(){
+  const holder=byId('post-label-suggestions');holder.replaceChildren();
+  if(!postEditorOpen||localContentKind!=='post')return;
+  // Limit suggestions, never render a chip for every imported label.
+  const selected=new Set(byId('post-labels').value.split(/[,\u060c]/).map(s=>s.trim()).filter(Boolean)),seen=new Set();
+  for(const post of database.posts||[]){
+    for(const name of post.labels||[]){if(name&&!selected.has(name)&&seen.size<12)seen.add(name);}
+    if(seen.size>=12)break;
+  }
+  for(const name of seen){
+    const el=document.createElement('button');el.type='button';el.className='blogger-label-chip';el.textContent=name;el.setAttribute('data-no-i18n','');el.disabled=localEditorBusy;
+    el.addEventListener('click',()=>{if(localEditorBusy)return;const values=new Set(byId('post-labels').value.split(/[,\u060c]/).map(s=>s.trim()).filter(Boolean));if(values.size>=20){feedback('يمكن إضافة 20 تصنيفاً كحد أقصى.','warn');return;}values.add(name);byId('post-labels').value=[...values].join(', ');byId('post-labels').dispatchEvent(new Event('input',{bubbles:true}));});holder.append(el);
+  }
+}
+function fillPost({compose=false}={}){
+  const p=(database.posts||[]).find(p=>String(p.id)===selectedId);
+  const authorText=typeof p?.author==='string'?p.author:(p?.author?.name||'');
+  for(const [key,value] of Object.entries({'post-title':p?.title||'','post-url':p?.url||'','post-published':(typeof p?.published==='string'?/^\d{4}-\d{2}-\d{2}/.exec(p.published)?.[0]:null)||new Date().toISOString().slice(0,10),'post-time':/T(\d{2}:\d{2})/.exec(String(p?.published||''))?.[1]||'','post-description':p?.metaDescription||'','post-labels':p?.labels?.join(', ')||'','post-status':localPostStatus(p),'post-author':authorText,'post-image':p?.featuredImage??p?.image??'','post-summary':p?.summary||'','post-body':p?.body||''}))byId(key).value=value;
+  byId('post-allow-comments').checked=p?.allowComments!==false;
+  postContentEditor.reset({compose});renderLocalLabels();updateContentActions('post');
+}
+function fillPage({compose=false}={}){
+  const p=(database.pages||[]).find(p=>String(p.id)===selectedPageId);
+  for(const [key,value] of Object.entries({'page-title':p?.title||'','page-url':p?.url||'','page-body':p?.body||'','page-description':p?.metaDescription||'','page-status':localStatus('page',p)}))byId(key).value=value;
+  pageContentEditor.reset({compose});updateContentActions('page');
+}
+function renderLocalLibrary(kind){
+  if(localOpen(kind)||localContentKind!==kind||!document.querySelector('[data-section="posts"]').classList.contains('active'))return;
+  const filter=byId(kind+'-filter').value,query=byId(kind+'-search').value.trim().toLocaleLowerCase();
+  const list=localItems(kind).filter(p=>(!filter||localStatus(kind,p)===filter)&&(!query||[p.title,p.url,...(p.labels||[])].some(x=>String(x||'').toLocaleLowerCase().includes(query)))).sort((a,b)=>String(b.published||'').localeCompare(String(a.published||'')));
+  const pages=Math.max(1,Math.ceil(list.length/LOCAL_CONTENT_LIMIT));localLibraryIndex[kind]=Math.max(0,Math.min(pages-1,localLibraryIndex[kind]));
+  const target=byId(kind+'-library-list'),fragment=document.createDocumentFragment();
+  for(const item of list.slice(localLibraryIndex[kind]*LOCAL_CONTENT_LIMIT,(localLibraryIndex[kind]+1)*LOCAL_CONTENT_LIMIT)){
+    const row=document.createElement('article');row.className='local-library-row';
+    const open=document.createElement('button');open.type='button';open.className='local-library-open';open.disabled=localEditorBusy;
+    const title=document.createElement('strong');title.dir='auto';title.textContent=item.title||item.url;title.setAttribute('data-no-i18n','');
+    const meta=document.createElement('small');meta.dir='auto';meta.textContent=[item.published?.slice?.(0,10),...(item.labels||[]),item.url].filter(Boolean).join(' · ');meta.setAttribute('data-no-i18n','');
+    open.append(title,meta);open.addEventListener('click',()=>openLocalEditor(kind,String(item.id)));
+    const badge=document.createElement('span');badge.className='local-library-status';badge.textContent=contentStatusText[localStatus(kind,item)];
+    row.append(open,badge);fragment.append(row);
+  }
+  if(!list.length){const empty=document.createElement('p');empty.className='lead';empty.textContent='لا يوجد محتوى مطابق.';fragment.append(empty);}
+  target.replaceChildren(fragment);
+  byId(kind+'-library-pager').hidden=pages===1;byId(kind+'-library-count').textContent=(localLibraryIndex[kind]+1)+' / '+pages;
+  byId(kind+'-library-prev').disabled=localEditorBusy||localLibraryIndex[kind]===0;
+  byId(kind+'-library-next').disabled=localEditorBusy||localLibraryIndex[kind]===pages-1;
+}
+function setLocalContentKind(kind){
+  if(localEditorBusy)return;
+  localContentKind=kind;byId('local-post-panel').hidden=kind!=='post';byId('local-page-panel').hidden=kind!=='page';
+  byId('local-content-posts').setAttribute('aria-pressed',String(kind==='post'));
+  byId('local-content-pages').setAttribute('aria-pressed',String(kind==='page'));
+  if(kind==='post')renderLocalLabels();renderLocalLibrary(kind);
+}
+function setLocalEditorOpen(kind,open){
+  if(kind==='post')postEditorOpen=open;else pageEditorOpen=open;
+  byId('local-'+kind+'-editor').hidden=!open;byId(kind+'-library').hidden=open;
+  if(!open)renderLocalLibrary(kind);
+  window.StudioToast?.refreshPosition();
+}
+function openLocalEditor(kind,id,{focus=true}={}){
+  if(localEditorBusy||localDirty(kind)&&!allowDiscard(kind))return;
+  if(id!==null&&!localItems(kind).some(p=>String(p.id)===id))return;
+  setLocalContentKind(kind);setLocalEditorOpen(kind,true);
+  if(kind==='post'){selectedId=id;postDirty=false;fillPost({compose:id===null});}
+  else{selectedPageId=id;pageDirty=false;fillPage({compose:id===null});}
+  if(focus){window.scrollTo({top:0,behavior:'auto'});byId(kind+'-title').focus({preventScroll:true});}
+}
+function closeLocalEditor(kind,{force=false}={}){
+  if(!force&&(localEditorBusy||!allowDiscard(kind)))return;
+  if(kind==='post'){selectedId=null;postDirty=false;}
+  else{selectedPageId=null;pageDirty=false;}
+  setLocalEditorOpen(kind,false);
+  if(kind==='post')fillPost();else fillPage();
+}
 function renderPosts({preserve=postDirty}={}){
-  const select=byId('post-select');
-  const missing=selectedId&&!database.posts.some(p=>String(p.id)===selectedId);
-  if(missing&&!preserve)selectedId=null;
-  if(!document.querySelector('[data-section="posts"]').classList.contains('active')){
-    if(postOptionsData!==database.posts){select.replaceChildren();postOptionsData=null;postOptionsPending=true;}
-    if(!preserve)fillPost();return;
-  }
-  const draftKey=missing&&preserve?String(selectedId):'';
-  if(postOptionsPending||postOptionsData!==database.posts||postMissingDraft!==draftKey){
-    const fragment=document.createDocumentFragment();
-    const empty=document.createElement('option');empty.value='';empty.textContent='— مقال جديد —';fragment.append(empty);
-    for(const p of database.posts){const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.title;opt.setAttribute('data-no-i18n','');fragment.append(opt);}
-    if(draftKey){const opt=document.createElement('option');opt.value=selectedId;opt.textContent=byId('post-title').value||selectedId;opt.setAttribute('data-no-i18n','');fragment.append(opt);}
-    select.replaceChildren(fragment);postOptionsData=database.posts;postOptionsPending=false;postMissingDraft=draftKey;
-  }
-  select.value=selectedId||'';if(!preserve)fillPost();
+  if(!document.querySelector('[data-section="posts"]').classList.contains('active'))return;
+  if(selectedId&&!localItems('post').some(p=>String(p.id)===selectedId)&&!preserve){selectedId=null;setLocalEditorOpen('post',false);}
+  if(postEditorOpen&&!preserve)fillPost();
+  if(selectedPageId&&!localItems('page').some(p=>String(p.id)===selectedPageId)&&!pageDirty){selectedPageId=null;setLocalEditorOpen('page',false);}
+  if(pageEditorOpen&&!pageDirty)fillPage();
+  renderLocalLibrary(localContentKind);
 }
 function renderInspectorChoices(previewData){
   const publicPosts=(previewData.posts||[]).filter(post=>validPath(post.url)&&!post.draft&&!post.isPrivate&&!/^(?:draft|private|scheduled)$/i.test(String(post.status||'').trim()));
@@ -2300,12 +2461,98 @@ async function refreshData(){
 }
 // The message toast lives outside the tabs so feedback is visible whichever tab triggered it.
 function feedback(msg,tone){const state=tone||toneOf(msg)||'info';return window.StudioToast.show(state==='error'?(window.StudioI18n?.errorSource?.(msg)||msg):msg,{tone:state});}
-byId('post-select').addEventListener('change',e=>{if(!allowDiscard()){e.target.value=selectedId||'';return;}selectedId=e.target.value||null;fillPost();postDirty=false;});
-byId('new-post').addEventListener('click',()=>{if(!allowDiscard())return;selectedId=null;postDirty=false;renderPosts();feedback('يمكنك الآن إدخال بيانات المقال الجديد.');});
+byId('local-content-posts').addEventListener('click',()=>setLocalContentKind('post'));
+byId('local-content-pages').addEventListener('click',()=>setLocalContentKind('page'));
+for(const kind of ['post','page']){
+  byId('new-'+kind).addEventListener('click',()=>openLocalEditor(kind,null));
+  byId('back-'+kind).addEventListener('click',()=>closeLocalEditor(kind));
+  byId(kind+'-filter').addEventListener('change',()=>{localLibraryIndex[kind]=0;renderLocalLibrary(kind);});
+  byId(kind+'-search').addEventListener('input',()=>{localLibraryIndex[kind]=0;renderLocalLibrary(kind);});
+  byId(kind+'-library-prev').addEventListener('click',()=>{localLibraryIndex[kind]--;renderLocalLibrary(kind);});
+  byId(kind+'-library-next').addEventListener('click',()=>{localLibraryIndex[kind]++;renderLocalLibrary(kind);});
+  byId(kind+'-status').addEventListener('change',()=>updateContentActions(kind));
+}
+byId('post-labels').addEventListener('input',renderLocalLabels);
 byId('save-blog').addEventListener('click',async()=>{if(localEditorBusy)return;lockLocalEditors(true);dataRequest++;try{const changes={};for(const [key,id] of Object.entries({metaDescription:'blog-meta-description',authorName:'blog-author-name',postsPerPage:'blog-posts-per-page',jumpLinkMessage:'blog-jump-link'})){const value=byId(id).value;if(value!==String(database.blog[key]??''))changes[key]=value;}database.blog=await api('blog','PUT',{title:byId('blog-title').value,description:byId('blog-description').value,url:byId('blog-url').value,language:byId('blog-language').value,...changes});settingsDirty=false;feedback('تم حفظ إعدادات المدونة.');refreshLayoutCanvas();show(current);}catch(e){feedback('خطأ: '+e.message);}finally{lockLocalEditors(false);}});
-byId('save-post').addEventListener('click',async()=>{if(localEditorBusy)return;lockLocalEditors(true);dataRequest++;try{const postStatus=byId('post-status').value,authorName=byId('post-author').value,original=database.posts.find(p=>String(p.id)===selectedId);const previousAuthor=original?.author,author=previousAuthor&&typeof previousAuthor==='object'&&authorName?{...previousAuthor,name:authorName}:authorName,originalImage=original?.featuredImage??original?.image??'',imageValue=byId('post-image').value;const payload={title:byId('post-title').value,url:byId('post-url').value,published:byId('post-published').value,labels:byId('post-labels').value.split(',').map(s=>s.trim()).filter(Boolean),summary:byId('post-summary').value,body:byId('post-body').value,status:postStatus,draft:postStatus==='draft',isPrivate:postStatus==='private',author,...(imageValue!==originalImage?{featuredImage:imageValue}:{}),allowComments:byId('post-allow-comments').checked};const result=await api('posts'+(selectedId?'/'+encodeURIComponent(selectedId):''),selectedId?'PUT':'POST',payload);if(!selectedId)selectedId=result.id;postDirty=false;feedback('تم حفظ المقال.');await refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));show(current);}catch(e){feedback('خطأ: '+e.message);}finally{lockLocalEditors(false);}});
-byId('delete-post').addEventListener('click',async()=>{if(localEditorBusy)return;if(!selectedId){feedback('اختر مقالاً أولاً.');return;}if(!allowDiscard())return;if(!confirm('هل تريد حذف هذا المقال نهائياً من البيانات التجريبية؟'))return;lockLocalEditors(true);dataRequest++;try{await api('posts/'+encodeURIComponent(selectedId),'DELETE');selectedId=null;postDirty=false;feedback('تم حذف المقال.');await refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));show(current);}catch(e){feedback('خطأ: '+e.message);}finally{lockLocalEditors(false);}});
-refreshData().then(()=>{if(deepLink&&deepLink.tab==='posts'&&deepLink.arg&&deepLink.arg!=='new'&&database.posts.some(p=>String(p.id)===deepLink.arg)){selectedId=deepLink.arg;renderPosts();}}).catch(e=>feedback('تعذر تحميل البيانات: '+e.message));
+function automaticContentUrl(kind,title,published){
+  const base=title.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,120).replace(/-$/,'')||(kind==='post'?'post':'page');
+  const prefix=kind==='post'?'/'+published.slice(0,4)+'/'+published.slice(5,7)+'/':'/p/';
+  const existing=new Set(localItems(kind).filter(item=>String(item.id)!==localSelected(kind)).map(item=>item.url));
+  let index=1,url=prefix+base+'.html';while(existing.has(url))url=prefix+base+'-'+(++index)+'.html';
+  return url;
+}
+function localPayload(kind,statusOverride){
+  const title=byId(kind+'-title').value.trim(),body=byId(kind+'-body').value;
+  if(!title){feedback(kind==='post'?'أدخل عنوان المقال أولاً.':'أدخل عنوان الصفحة أولاً.','warn');byId(kind+'-title').focus();return null;}
+  if(title.length>200||body.length>100000){feedback('العنوان أو المحتوى يتجاوز الحد المسموح.','warn');return null;}
+  const status=statusOverride||byId(kind+'-status').value,published=kind==='post'?byId('post-published').value:new Date().toISOString().slice(0,10);
+  if(kind==='post'&&!published){feedback('حدد تاريخ النشر أولاً.','warn');return null;}
+  const url=byId(kind+'-url').value.trim()||automaticContentUrl(kind,title,published);
+  const previous=localItems(kind).find(p=>String(p.id)===localSelected(kind));
+  const description=byId(kind+'-description').value;
+  const result={title,url,body,draft:status==='draft',...(description!==(previous?.metaDescription||'')?{metaDescription:description}:{})};
+  if(kind==='page')return result;
+  const labels=[...new Set(byId('post-labels').value.split(/[,\u060c]/).map(s=>s.trim()).filter(Boolean))];
+  if(labels.length>20||labels.some(s=>s.length>60)){feedback('الحد الأقصى 20 تصنيفاً، وكل تصنيف لا يتجاوز 60 حرفاً.','warn');return null;}
+  const original=localItems('post').find(p=>String(p.id)===selectedId),previousAuthor=original?.author,authorName=byId('post-author').value;
+  const author=previousAuthor&&typeof previousAuthor==='object'&&authorName?{...previousAuthor,name:authorName}:authorName;
+  const originalImage=original?.featuredImage??original?.image??'',imageValue=byId('post-image').value;
+  const clock=byId('post-time').value,oldStamp=String(original?.published||''),oldTime=/T(\d{2}:\d{2})/.exec(oldStamp)?.[1]||'';
+  let publishedAt;
+  if(clock!==oldTime||clock&&published!==oldStamp.slice(0,10)){
+    if(!clock)publishedAt='';
+    else{
+      const offset=/(Z|[+-]\d{2}:\d{2})$/i.exec(oldStamp)?.[1];
+      const local=new Date(published+'T'+clock+':00'),minutes=-local.getTimezoneOffset();
+      const localOffset=(minutes<0?'-':'+')+String(Math.floor(Math.abs(minutes)/60)).padStart(2,'0')+':'+String(Math.abs(minutes)%60).padStart(2,'0');
+      publishedAt=published+'T'+clock+':00'+(offset||localOffset);
+    }
+  }
+  return {...result,published,...(publishedAt!==undefined?{publishedAt}:{}),labels,summary:byId('post-summary').value,status,isPrivate:status==='private',author,...(imageValue!==originalImage?{featuredImage:imageValue}:{}),allowComments:byId('post-allow-comments').checked};
+}
+async function saveLocalContent(kind,statusOverride){
+  if(localEditorBusy)return;const payload=localPayload(kind,statusOverride);if(!payload)return;
+  const id=localSelected(kind);
+  if(statusOverride==='published'&&!confirm(StudioI18n.t('هل تريد إظهار هذا المحتوى في المدونة المحلية؟ لن يُنشر على Blogger.')))return;
+  lockLocalEditors(true);dataRequest++;
+  try{
+    await api(kind+'s'+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',payload);
+    feedback(kind==='post'?'تم حفظ المقال.':'تم حفظ الصفحة محلياً.','ok');
+    closeLocalEditor(kind,{force:true});
+    await refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));show(current);
+  }catch(e){feedback('خطأ: '+e.message,'error');}finally{lockLocalEditors(false);}
+}
+async function deleteLocalContent(kind){
+  if(localEditorBusy||!localSelected(kind)||!allowDiscard(kind))return;
+  if(!confirm(StudioI18n.t(kind==='post'?'هل تريد حذف هذا المقال نهائياً من البيانات التجريبية؟':'هل تريد حذف هذه الصفحة المحلية؟')))return;
+  const id=localSelected(kind);lockLocalEditors(true);dataRequest++;
+  try{await api(kind+'s/'+encodeURIComponent(id),'DELETE');closeLocalEditor(kind,{force:true});feedback(kind==='post'?'تم حذف المقال.':'تم حذف الصفحة.','ok');await refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));show(current);}
+  catch(e){feedback('خطأ: '+e.message,'error');}finally{lockLocalEditors(false);}
+}
+let contentPreviewSerial=0;
+const contentPreviewDialog=byId('content-preview-dialog'),contentPreviewFrame=byId('content-preview-frame'),contentPreviewStatus=byId('content-preview-status');
+function closeContentPreview(){contentPreviewSerial++;contentPreviewFrame.hidden=true;contentPreviewFrame.removeAttribute('srcdoc');}
+byId('content-preview-close').addEventListener('click',()=>contentPreviewDialog.close());
+contentPreviewDialog.addEventListener('close',closeContentPreview);
+async function previewLocalContent(kind){
+  if(localEditorBusy)return;const payload=localPayload(kind);if(!payload)return;
+  const request=++contentPreviewSerial;contentPreviewFrame.hidden=true;contentPreviewFrame.removeAttribute('srcdoc');
+  StudioI18n.setText(contentPreviewStatus,'جارٍ التحميل…');contentPreviewDialog.showModal();lockLocalEditors(true);
+  try{
+    const result=await api('content/preview','POST',{kind,id:localSelected(kind),content:payload,mobile:window.matchMedia('(max-width:720px)').matches,language:previewLanguage});
+    if(request!==contentPreviewSerial||!contentPreviewDialog.open)return;
+    contentPreviewFrame.srcdoc=StudioContentEditor.previewDocument(result.html,{dir:result.direction,lang:result.language});contentPreviewFrame.hidden=false;contentPreviewStatus.textContent='';
+  }catch(e){if(request===contentPreviewSerial&&contentPreviewDialog.open)StudioI18n.setText(contentPreviewStatus,StudioI18n.t('تعذرت معاينة المحتوى.')+' '+e.message);}
+  finally{lockLocalEditors(false);}
+}
+for(const kind of ['post','page']){
+  byId('save-'+kind).addEventListener('click',()=>saveLocalContent(kind));
+  byId('publish-'+kind).addEventListener('click',()=>saveLocalContent(kind,'published'));
+  byId('revert-'+kind).addEventListener('click',()=>{if(confirm(StudioI18n.t('هل تريد حفظ المحتوى كمسودة محلية وإخفاءه من المدونة المحلية؟')))saveLocalContent(kind,'draft');});
+  byId('delete-'+kind).addEventListener('click',()=>deleteLocalContent(kind));
+  byId('preview-'+kind).addEventListener('click',()=>previewLocalContent(kind));
+}
+refreshData().then(()=>{if(deepLink&&deepLink.tab==='posts'&&deepLink.arg){if(deepLink.arg==='new')openLocalEditor('post',null,{focus:false});else if(deepLink.arg==='pages')setLocalContentKind('page');else if(localItems('post').some(p=>String(p.id)===deepLink.arg))openLocalEditor('post',deepLink.arg,{focus:false});}}).catch(e=>feedback('تعذر تحميل البيانات: '+e.message));
 
 // ───── Layout editor: arrange the template's widgets between its sections (like Blogger's Layout page) ─────
 const WIDGET_LABELS={Header:'رأس الصفحة',Blog:'تدوينات المدونة',BlogSearch:'بحث',PageList:'الصفحات',AdSense:'إعلان',FeaturedPost:'تدوينة مميزة',PopularPosts:'الأكثر قراءة',Attribution:'حقوق النشر',Profile:'الملف الشخصي',BlogArchive:'أرشيف المدونة',Label:'التسميات',ReportAbuse:'الإبلاغ عن إساءة',HTML:'HTML / جافا سكربت',Text:'نص',TextList:'قائمة نصوص',LinkList:'قائمة روابط',Image:'صورة',FollowByEmail:'المتابعة بالبريد',Followers:'المتابعون',Feed:'خلاصة',BlogList:'قائمة المدونات',Stats:'الإحصاءات',Subscribe:'الاشتراك',CustomSearch:'بحث مخصص',Navbar:'شريط التنقل',Translate:'ترجمة'};
@@ -3548,9 +3795,11 @@ function loadStudioExtras(){
   if(studioExtras){studioExtras.refresh();return;}
   studioExtrasLoading=import('/__studio/modules/studio-extras.js').then(({mountStudioExtras})=>{
     studioExtras=mountStudioExtras(byId('tools-root'),{
-      canReplaceContent:()=>!localEditorBusy&&(!(postDirty||settingsDirty)||confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟')),
-      contentReplaced:()=>{postDirty=false;settingsDirty=false;selectedId=null;refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));},
+      canReplaceContent:()=>!localEditorBusy&&(!(postDirty||pageDirty||settingsDirty)||confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟')),
+      contentReplaced:()=>{closeLocalEditor('post',{force:true});closeLocalEditor('page',{force:true});settingsDirty=false;refreshData().catch(e=>feedback('تعذر تحميل البيانات: '+e.message));},
       setContentReplacing:lockLocalEditors,
+      hasLocalContentEdits:()=>postDirty||pageDirty,
+      openLocalPages:()=>{if(localEditorBusy)return;document.querySelector('[data-tab="posts"]').click();setLocalContentKind('page');try{history.replaceState(null,'','#posts/pages');}catch(_){}},
       canSwitchProject:()=>!templateBusy&&!layoutBusy&&!customizeBusy&&((!layoutDirty&&!isCustomizeDirty())||confirm('تبديل القالب سيتجاهل تعديلات التخطيط والمظهر غير المحفوظة. هل تريد المتابعة؟')),
       projectSwitched:refreshTemplateViews,
       translationWorkspaceChanged:resetTranslationLink,

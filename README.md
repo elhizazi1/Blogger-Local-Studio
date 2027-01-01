@@ -63,6 +63,12 @@ Stop the server with Ctrl+C. If port 4173 is already in use, select another port
 
 The Arabic and English interface and preview language settings are independent. Imported content is not silently translated or overwritten when a template is switched. Third-party page-translation widgets need Online mode and their upstream service. Their configured language list remains identifiable while the service loads; the Studio does not simulate translations or weaken preview isolation. The page Header uses the active blog title according to Blogger’s widget data contract.
 
+## Local posts and pages
+
+Open **Posts & Pages** from the Studio menu. Choose Posts or Pages, search/filter the list, then select an item or choose New. The focused editor supports Compose and HTML views, basic formatting, labels, permalink, draft/published status, and (for posts) date/time, author, featured-image URL and comment options. Both editors also support a local search description. An automatic Blogger-style permalink is generated if you leave the field blank. Existing advanced/custom HTML remains in HTML view to avoid losing markup; Compose supports safe, simple formatting and plain-text paste. Images can be inserted by URL in HTML view. Existing metadata is preserved unless explicitly edited.
+
+**Save draft**, **Publish locally**, **Update locally**, and **Revert to draft** affect only the local project's data. Use Preview to render unsaved content with the current template as a static, isolated snapshot (no external links, resources or scripts). It is not a full interactive preview; save locally to use the usual preview. There is no Google-native media upload/picker, map or AI composer in the local editor. For hosted Blogger account publishing, use Developer Tools → Blogger account; the remote API capabilities and limitations are separate.
+
 ## Community language packs
 
 Open **Settings → Language packs** to download the complete translation template. Translate every key, preserve its placeholders, and import the JSON. The Studio checks completeness before installation, switches both selectors immediately, and supports sharing or removing installed packs. Language packs are data only: they cannot execute scripts. [Learn how to contribute a language](docs/LANGUAGE-PACKS.md).
