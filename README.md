@@ -8,10 +8,13 @@
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-299e94?style=flat-square" /></a>
     <img alt="Node.js 20.11+" src="https://img.shields.io/badge/Node.js-20.11%2B-299e94?style=flat-square&amp;logo=node.js&amp;logoColor=white" />
     <img alt="Android and Desktop" src="https://img.shields.io/badge/Android%20%2F%20Desktop-299e94?style=flat-square&amp;logo=android&amp;logoColor=white" />
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><img alt="npm version" src="https://img.shields.io/npm/v/blogger-local-studio?style=flat-square&amp;color=299e94&amp;logo=npm&amp;label=npm" /></a>
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><img alt="npm monthly downloads" src="https://img.shields.io/npm/dm/blogger-local-studio?style=flat-square&amp;color=299e94&amp;label=npm%20downloads" /></a>
   </p>
   <p>
     <a href="https://studio.siwane.xyz/"><strong>Website</strong></a> ·
     <a href="https://github.com/elhizazi1/Blogger-Local-Studio/releases"><strong>Download</strong></a> ·
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><strong>npm</strong></a> ·
     <a href="docs/USER-GUIDE.md">User guide</a> ·
     <a href="README.ar.md">العربية</a>
   </p>
@@ -43,7 +46,27 @@ Design and test Blogger XML templates without installing them on a live blog. Im
 
 Requires **Node.js 20.11+**. Use a supported LTS release. Studio itself has no external npm dependencies.
 
-### Option 1 · Source ZIP
+### Option 1 · Installation via npm (recommended)
+
+Install the [official public npm package](https://www.npmjs.com/package/blogger-local-studio) globally. No npm account or GitHub sign-in is required to install it.
+
+```sh
+npm install -g blogger-local-studio
+bls --version
+```
+
+From your project directory, start Studio with an existing Blogger XML template, or initialize a new project:
+
+```sh
+bls init
+bls start
+```
+
+If your directory already contains a template, use `bls start` directly. See the [CLI guide](docs/PROJECT-CLI.md) for template selection and advanced options.
+
+Open **http://127.0.0.1:4173/** to begin. To update Studio later, run `npm install -g blogger-local-studio@latest`.
+
+### Option 2 · Source ZIP
 
 Download the clean source ZIP from [GitHub Releases](https://github.com/elhizazi1/Blogger-Local-Studio/releases), extract it into a new directory, and launch:
 
@@ -53,7 +76,7 @@ npm start
 
 Open **http://127.0.0.1:4173/** in your browser. The default mode is offline and loopback-only. Explore the six original demonstration themes and fictional articles, or import your own Blogger XML.
 
-### Option 2 · Install once and work from any project
+### Option 3 · GitHub Releases & GitHub Packages
 
 Download the release tarball into your current directory:
 
@@ -69,7 +92,7 @@ bls init
 bls start
 ```
 
-Use the [CLI guide](docs/PROJECT-CLI.md) for existing templates, selecting project folders, port changes and browser-based local file management. The scoped registry package is intended for distribution through [GitHub Packages](https://github.com/elhizazi1/Blogger-Local-Studio/packages); registry authentication is required. The direct release tarball works without GitHub registry sign-in.
+Use the [CLI guide](docs/PROJECT-CLI.md) for existing templates, selecting project folders, port changes and browser-based local file management. The scoped registry package is intended for distribution through [GitHub Packages](https://github.com/elhizazi1/Blogger-Local-Studio/pkgs/npm/blogger-local-studio); registry authentication is required. The direct release tarball works without GitHub registry sign-in.
 
 ### Android · RawanIDE and Termux
 
