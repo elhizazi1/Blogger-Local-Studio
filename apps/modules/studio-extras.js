@@ -71,35 +71,13 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
-const ICONS = {
-  gauge: [['path', { d: 'M12 14l4-4' }], ['path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }]],
-  shield: [['path', { d: 'M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6l7-3z' }], ['path', { d: 'm9 12 2 2 4-4' }]],
-  code: [['path', { d: 'm8 8-4 4 4 4' }], ['path', { d: 'm16 8 4 4-4 4' }], ['path', { d: 'm13.5 5-3 14' }]],
-  history: [['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }], ['path', { d: 'M3 3v5h5' }], ['path', { d: 'M12 7v5l3 2' }]],
-  layout: [['rect', { x: 3, y: 3, width: 7, height: 7, rx: 1.5 }], ['rect', { x: 14, y: 3, width: 7, height: 7, rx: 1.5 }], ['rect', { x: 3, y: 14, width: 7, height: 7, rx: 1.5 }], ['rect', { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }]],
-  file: [['path', { d: 'M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z' }], ['path', { d: 'M14 3v5h5' }], ['path', { d: 'M9 13h6' }], ['path', { d: 'M9 17h4' }]],
-  chat: [['path', { d: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]],
-  cloud: [['path', { d: 'M6.5 19a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 17.7 8.5 4 4 0 0 1 18 16.5' }], ['path', { d: 'M12 12v8' }], ['path', { d: 'm9 15 3-3 3 3' }]],
-  layers: [['path', { d: 'm12 3 9 5-9 5-9-5 9-5z' }], ['path', { d: 'm3 12 9 5 9-5' }], ['path', { d: 'm3 16 9 5 9-5' }]],
-  plug: [['path', { d: 'M12 22v-5' }], ['path', { d: 'M9 8V2' }], ['path', { d: 'M15 8V2' }], ['path', { d: 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z' }]],
-  lock: [['rect', { x: 4, y: 11, width: 16, height: 10, rx: 2 }], ['path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }]],
-  copy: [['rect', { x: 9, y: 9, width: 12, height: 12, rx: 2 }], ['path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }]],
-  search: [['circle',{cx:10.5,cy:10.5,r:6.5}],['path',{d:'m16 16 4 4'}]],
-  up: [['path',{d:'m6 15 6-6 6 6'}]],
-  down: [['path',{d:'m6 9 6 6 6-6'}]],
-  check: [['path', { d: 'm5 12.5 4.5 4.5L19 7' }]]
-};
-
-// Original Studio paths are shared with the dashboard sprite.
-const PLUS_UI_TOOL_ICONS = new Set(['gauge','shield','code','layout','file','chat','layers','lock','copy','check']);
-const icon = (name, size = 18) => svgEl('svg', {
-  class: 'studio-module-icon', viewBox: '0 0 24 24',
-  width: size, height: size, fill: 'none', stroke: 'currentColor',
-  'stroke-width': 1.45, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-  'aria-hidden': 'true', style: `--studio-icon-size: ${size}px`
-}, PLUS_UI_TOOL_ICONS.has(name)
-  ? [svgEl('use', { href: `#i-tool-${name}` })]
-  : (ICONS[name] || ICONS.code).map(([tag, attrs]) => svgEl(tag, attrs)));
+// Shared, original Studio SVG sprite. No glyphs depend on fonts or template assets.
+const toolSymbols={gauge:'tool-gauge',shield:'check',code:'tools',history:'history',layout:'layout',file:'posts',chat:'tool-chat',cloud:'cloud',layers:'tool-layers',plug:'plug',lock:'lock',copy:'tool-copy',search:'inspector',up:'up',down:'down',check:'save'};
+const spriteIcon=(name,size,className,style)=>svgEl('svg',{
+  class:className,viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor',
+  'stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',...(style?{style}:{}),
+},[svgEl('use',{href:'#i-'+name})]);
+const icon=(name,size=18)=>spriteIcon(toolSymbols[name]||'tools',size,'studio-module-icon',`--studio-icon-size: ${size}px`);
 
 function card(title, bodyNodes, { id, group = 'all', badge, icon: iconName, accent, subtitle } = {}) {
   const titleGroup = el('div', { class: 'tools-card-titlegroup' }, [
@@ -397,10 +375,10 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       valBadge.setAttribute('data-tone', v.readyForBlogger ? 'ok' : 'error');
       valList.textContent = '';
       valList.appendChild(el('li', { 'data-tone': v.readyForBlogger ? 'ok' : 'error' }, [
-        el('span', { text: v.readyForBlogger ? '✅ القالب جاهز للرفع على Blogger' : '❌ توجد ملاحظات يجب إصلاحها قبل الرفع' }),
+        el('span',{class:'studio-status-line'},[spriteIcon(v.readyForBlogger?'save':'notice-error',15,'studio-module-icon','--studio-icon-size: 15px'),el('span',{text:v.readyForBlogger?'القالب جاهز للرفع على Blogger':'توجد ملاحظات يجب إصلاحها قبل الرفع'})]),
         el('strong', { rawText: `${(v.bytes / 1024).toFixed(1)} KB`, dir: 'ltr' })
       ]));
-      for (const c of v.checks || []) valList.appendChild(el('li', { 'data-tone': c.ok ? 'ok' : 'error' }, [el('span',{},[c.ok?'✓ ':'✗ ',el('span',{text:diagnosticSource(c.label)})])]));
+      for (const c of v.checks || []) valList.appendChild(el('li', { 'data-tone': c.ok ? 'ok' : 'error' }, [el('span',{class:'studio-status-line'},[spriteIcon(c.ok?'save':'notice-error',14,'studio-module-icon','--studio-icon-size: 14px'),el('span',{text:diagnosticSource(c.label)})])]));
       for (const e of v.errors || []) valList.appendChild(el('li', { 'data-tone': 'error' }, [el('span',{},[el('span',{text:'خطأ:'}),' ',el('span',{text:diagnosticSource(e.message)})])]));
       for (const w of v.warnings || []) valList.appendChild(el('li', { 'data-tone': 'warn' }, [el('span',{},[el('span',{text:'تنبيه:'}),' ',el('span',{text:diagnosticSource(w.message)})])]));
       say(`${t('تم فحص القالب')} (${(v.bytes / 1024).toFixed(1)} KB).`, v.readyForBlogger ? 'ok' : 'warn');
@@ -723,7 +701,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   xmlArea.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){event.preventDefault();searchInput.focus();searchInput.select();}else if(event.key==='F3'&&searchInput.value){event.preventDefault();navigateXmlSearch(event.shiftKey?-1:1);}});
   const fontDown=el('button',{type:'button',class:'btn','aria-label':'تصغير خط الكود',title:'تصغير خط الكود',rawText:'A−'});
   const fontUp=el('button',{type:'button',class:'btn','aria-label':'تكبير خط الكود',title:'تكبير خط الكود',rawText:'A+'});
-  const wrapIcon=svgEl('svg',{viewBox:'0 0 24 24',class:'ic','aria-hidden':'true'},[svgEl('path',{d:'M4 6h16M4 12h10a3 3 0 0 1 0 6h-3m3-3-3 3 3 3M4 18h3'})]);
+  const wrapIcon=spriteIcon('wrap',18,'ic');
   const highlightControl=el('button',{type:'button',class:'btn editor-highlight','aria-pressed':String(highlightingEnabled),'aria-label':'تلوين الكود',title:'تلوين الكود'},[icon('code',16),el('span',{text:'تلوين'})]);
   highlightControl.addEventListener('click',()=>{highlightingEnabled=!highlightingEnabled;highlightControl.setAttribute('aria-pressed',String(highlightingEnabled));try{localStorage.setItem('studio.xml.highlight',String(highlightingEnabled));}catch{}updateHighlight();});
   const wrapControl=el('button',{type:'button',class:'btn editor-wrap','aria-pressed':'false','aria-label':'التفاف الأسطر',title:'التفاف الأسطر'},[wrapIcon,el('span',{text:'التفاف الأسطر'})]);
@@ -975,7 +953,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
         bBadge.setAttribute('data-tone', 'warn');
         statBlogger.set('وضع أوفلاين', 'warn');
       } else if (s.connected) {
-        parts.push('✅ متصل بحساب Blogger');
+        parts.push('متصل بحساب Blogger');
         bBadge.setAttribute('data-tone', 'ok');
         statBlogger.set('متصل', 'ok');
       } else {
@@ -984,7 +962,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
         statBlogger.set('غير متصل', '');
       }
       if (s.configured) parts.push('OAuth');
-      bBadge.textContent = parts.join(' · ');
+      bBadge.replaceChildren(el('span',{class:'studio-status-line'},[s.connected&&!s.offline?icon('check',13):null,el('span',{text:parts.join(' · ')})]));
       const signIn=container.querySelector('#blogger-sign-in'),blogs=container.querySelector('#blogger-my-blogs'),logout=container.querySelector('#blogger-sign-out');
       signIn.hidden=Boolean(s.connected&&!s.offline);signIn.disabled=Boolean(s.offline);
       blogs.hidden=!s.connected||s.offline;logout.hidden=!s.connected;
@@ -1048,23 +1026,8 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     try{if(!document.execCommand('copy'))throw new Error(t('تعذر نسخ النص.'));}finally{tmp.remove();}
   };
   // Original SVG paths: a single icon language for the editor toolbar and row actions.
-  const editorIcons={
-    bold:[['path',{d:'M6 4h6a4 4 0 0 1 0 8H6zM6 12h7a4 4 0 0 1 0 8H6z'}]],
-    italic:[['path',{d:'M10 4h9M5 20h9M15 4 9 20'}]],
-    heading:[['path',{d:'M3 5v14M11 5v14M3 12h8M15 10a3 3 0 0 1 6 1c0 2-2 3-4 5l-2 2h6'}]],
-    paragraph:[['path',{d:'M17 4H10a5 5 0 0 0 0 10h2M12 4v16M17 4v16'}]],
-    list:[['path',{d:'M9 6h12M9 12h12M9 18h12'}],['circle',{cx:4,cy:6,r:1}],['circle',{cx:4,cy:12,r:1}],['circle',{cx:4,cy:18,r:1}]],
-    quote:[['path',{d:'M10 5c-4 2-6 5-6 9v3h6v-6H6M20 5c-4 2-6 5-6 9v3h6v-6h-4'}]],
-    link:[['path',{d:'m10 14 4-4M9 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M15 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',transform:'translate(1 0) scale(.91 1)'}]],
-    image:[['rect',{x:3,y:3,width:18,height:18,rx:2}],['circle',{cx:8,cy:8,r:1.5}],['path',{d:'m3 17 5-5 4 4 3-3 6 6'}]],
-    edit:[['path',{d:'m4 20 4-1 12-12-3-3L5 16l-1 4zM14 7l3 3M12 20h8'}]],
-    publish:[['path',{d:'M3 11 21 3l-8 18-3-8-7-2zM10 13 21 3'}]],
-    draft:[['path',{d:'M13 3H5v18h14v-9M13 3l6 6h-6zM16 16h-6m0 0 2-2m-2 2 2 2'}]],
-    trash:[['path',{d:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7'}]],
-    calendar:[['rect',{x:3,y:5,width:18,height:16,rx:2}],['path',{d:'M8 3v4M16 3v4M3 10h18M8 14h3M14 14h2'}]],
-    plus:[['path',{d:'M12 5v14M5 12h14'}]]
-  };
-  const editorIcon=(name,size=18)=>svgEl('svg',{viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor','stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'blogger-ui-icon'},(editorIcons[name]||editorIcons.edit).map(([tag,a])=>svgEl(tag,a)));
+  const editorSymbols={bold:'bold',italic:'italic',heading:'heading',paragraph:'paragraph',list:'list',quote:'quote',link:'link',image:'image',edit:'pencil',publish:'publish',draft:'draft',trash:'trash',calendar:'calendar',plus:'plus'};
+  const editorIcon=(name,size=18)=>spriteIcon(editorSymbols[name]||'pencil',size,'blogger-ui-icon');
   const rowAction=(glyph,label,action,{danger=false}={})=>el('button',{type:'button',class:'btn blogger-row-action'+(danger?' danger':''),title:label,'aria-label':label,'data-remote-action':glyph,on:{click:action}},[editorIcon(glyph,16),el('span',{text:label})]);
   // Use two populated, explicitly labeled date/time inputs; never display Android's RTL
   // datetime-local placeholder, which some WebViews reverse character-by-character.
@@ -1143,7 +1106,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
         suggestions.replaceChildren(...options.map(x=>el('button',{class:'blogger-label-chip',type:'button',rawText:x,on:{click:()=>{if(labels.length>=20){remoteNotice('يمكن إضافة 20 تصنيفاً كحد أقصى.','warn');return;}labels.push(x);labelInput.value='';markDirty();redrawLabels();}}})));
       };
       redrawLabels=()=>{
-        chips.replaceChildren(...labels.map(x=>el('button',{type:'button',class:'blogger-label-chip selected','aria-label':'إزالة التصنيف'+' '+x,rawText:x+' ×',on:{click:()=>{labels=labels.filter(y=>y!==x);markDirty();redrawLabels();}}})));
+        chips.replaceChildren(...labels.map(x=>el('button',{type:'button',class:'blogger-label-chip selected','aria-label':'إزالة التصنيف'+' '+x,on:{click:()=>{labels=labels.filter(y=>y!==x);markDirty();redrawLabels();}}},[el('span',{rawText:x}),spriteIcon('close',13,'blogger-ui-icon')])));
         redrawSuggestions();
       };
       addLabels=()=>{
@@ -1745,23 +1708,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const permissionText = p => p.permissions?.length ? p.permissions.map(key=>permissionLabels[key]||key).join(', ') : 'بدون صلاحيات بيانات';
   // Semantic SVG icons are selected from Studio's own paths; plugin metadata cannot
   // load arbitrary URLs, images, or markup into the trusted dashboard.
-  const pluginGlyphs={
-    plug:[['path',{d:'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z'}]],
-    chart:[['path',{d:'M3 3v18h18M7 16v-5M12 16V6M17 16V9'}]],
-    feed:[['path',{d:'M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9'}],['circle',{cx:5,cy:19,r:1.5}]],
-    resource:[['rect',{x:3,y:4,width:18,height:16,rx:2}],['path',{d:'M3 9h18M7 13h4M7 16h4M15 13h2M15 16h2'}]],
-    shield:[['path',{d:'M12 3l7 3v6c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6l7-3zM9 12l2 2 4-4'}]],
-    code:[['path',{d:'m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16'}]],
-    cloud:[['path',{d:'M6 19a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 7a6 6 0 0 1 1 12M9 14l3-3 3 3M12 11v9'}]],
-    file:[['path',{d:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 16h6'}]],
-    layout:[['rect',{x:3,y:3,width:18,height:18,rx:2}],['path',{d:'M3 9h18M10 9v12'}]],
-    search:[['circle',{cx:10,cy:10,r:6}],['path',{d:'m15 15 6 6'}]],
-    palette:[['path',{d:'M12 3a9 9 0 1 0 0 18c3 0 2-4 5-4 5 0 5-7 1-11-2-2-4-3-6-3z'}],['circle',{cx:7,cy:10,r:1}],['circle',{cx:11,cy:7,r:1}],['circle',{cx:16,cy:8,r:1}]],
-    text:[['path',{d:'M4 5h16M12 5v14M8 19h8'}]],
-    image:[['rect',{x:3,y:3,width:18,height:18,rx:2}],['circle',{cx:8,cy:8,r:1.5}],['path',{d:'m3 17 5-5 4 4 3-3 6 6'}]],
-    gauge:[['path',{d:'M3 18a9 9 0 1 1 18 0M12 14l5-5'}]],
-    tools:[['path',{d:'M16 4a5 5 0 0 0-6 7L3 18l3 3 7-7a5 5 0 0 0 7-6l-3 3-4-4z'}]]
-  };
+  const pluginGlyphs={plug:'plug',chart:'chart',feed:'feed',resource:'resource',shield:'check',code:'tools',cloud:'cloud',file:'posts',layout:'layout',search:'inspector',palette:'palette',text:'text',image:'image',gauge:'tool-gauge',tools:'wrench'};
   const builtinPresentation={
     'feed-inspector':{icon:'feed',name:'فاحص الخلاصات المحلية',desc:'عرض الخلاصات المحلية وفحص المقالات وبيانات JSON وAtom دون اتصال.',tab:'feeds'},
     'resource-inspector':{icon:'resource',name:'فاحص موارد القالب',desc:'فحص الصور والملفات والموارد المتوفرة والناقصة والمحجوبة.',tab:'resources'},
@@ -1775,21 +1722,12 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
   const pluginGlyph=(p,size=20)=>{
     const fallback=builtinPresentation[p.id]?.icon||(isSample(p)?'chart':'plug');
     const chosen=isSample(p)&&(!p.icon||p.icon==='plug')?'chart':p.icon;
-    const paths=Object.hasOwn(pluginGlyphs,chosen)?pluginGlyphs[chosen]:pluginGlyphs[fallback]||pluginGlyphs.plug;
-    return svgEl('svg',{viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'studio-plugin-svg'},paths.map(([tag,attrs])=>svgEl(tag,attrs)));
+    const symbol=Object.hasOwn(pluginGlyphs,chosen)?pluginGlyphs[chosen]:pluginGlyphs[fallback]||pluginGlyphs.plug;
+    return spriteIcon(symbol,size,'studio-plugin-svg');
   };
   const pluginImage=(p,size=20)=>el('div',{class:'tools-plugin-ico'},[pluginGlyph(p,size)]);
-  const pluginActionIcons={
-    play:[['path',{d:'m8 5 12 7-12 7z'}]],
-    check:[['path',{d:'m5 12 4 4L19 6'}]],
-    stop:[['rect',{x:6,y:6,width:12,height:12,rx:2}]],
-    trash:[['path',{d:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'}]],
-    arrow:[['path',{d:'M4 12h15m-6-6 6 6-6 6'}]],
-    terminal:[['rect',{x:3,y:4,width:18,height:16,rx:2}],['path',{d:'m7 8 4 4-4 4M13 16h4'}]],
-    plus:[['path',{d:'M12 5v14M5 12h14'}]],
-    close:[['path',{d:'M6 6l12 12M18 6 6 18'}]]
-  };
-  const actionGlyph=(key,size=15)=>svgEl('svg',{viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'plugin-action-svg'},(pluginActionIcons[key]||pluginActionIcons.arrow).map(([tag,attrs])=>svgEl(tag,attrs)));
+  const pluginActionIcons={play:'play',check:'save',stop:'stop',trash:'trash',arrow:'go',terminal:'terminal',plus:'plus',close:'close'};
+  const actionGlyph=(key,size=15)=>spriteIcon(pluginActionIcons[key]||'go',size,'plugin-action-svg');
   const actionButton=(label,glyph,extra,fn)=>el('button',{type:'button',class:'btn plugin-action'+(extra?' '+extra:''),title:label,'aria-label':label,on:{click:fn}},[actionGlyph(glyph),el('span',{text:label})]);
   const toBase64 = async file => {
     const buffer=typeof file.arrayBuffer==='function'?await file.arrayBuffer():await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('File read failed'));reader.readAsArrayBuffer(file);});

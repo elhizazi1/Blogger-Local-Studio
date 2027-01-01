@@ -728,6 +728,7 @@ details>summary{border-radius:6px}details>summary::before{border-radius:6px}.too
 .ic,.studio-module-icon{--ui-icon-accent:var(--accent)}
 .btn.primary .ic,.btn.ember .ic,.btn.ink .ic,.tabs button[aria-pressed=true] .ic{--ui-icon-accent:currentColor}
 .studio-module-icon{width:var(--studio-icon-size);height:var(--studio-icon-size);flex:none}
+.studio-status-line{display:inline-flex;align-items:center;gap:5px;min-width:0}.studio-status-line>.studio-module-icon{flex:none}.tools-badge>.studio-status-line{gap:4px}
 /* Component-specific visual rhythm. Density adjusts type and spacing, not legibility or touch areas. */
 h2 .ic{inline-size:23px;block-size:23px;padding:0;margin:0;flex:none;stroke-width:1.7}
 .btn.preset-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:start;white-space:normal;overflow:visible;min-height:62px;height:auto;padding:9px 12px;gap:3px;line-height:1.3}
@@ -1246,7 +1247,9 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .local-content-box{display:grid;gap:0;min-width:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
 .local-content-modes{width:auto;grid-template-columns:repeat(2,minmax(0,1fr));margin:5px}
 .local-content-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:5px;border-bottom:1px solid var(--line);background:var(--surface-2)}
-.local-content-toolbar .blogger-editor-tool{min-width:32px;min-height:34px}
+.local-content-toolbar .blogger-editor-tool{min-width:32px;min-height:34px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:720px){.local-content-toolbar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));justify-items:stretch}.local-content-toolbar .blogger-editor-tool{min-width:0;width:100%;padding-inline:3px}}
+.local-content-toolbar .blogger-ui-icon,.blogger-editor-toolbar .blogger-ui-icon{width:19px;height:19px;--ui-icon-accent:var(--accent);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .local-content-box .local-content-source,.local-content-compose{box-sizing:border-box;min-height:clamp(180px,35vh,370px);width:100%;padding:12px;min-width:0;overflow-wrap:anywhere;background:var(--surface);border:0;border-radius:0;color:var(--fg);margin:0;resize:vertical}
 .local-content-box .local-content-source{font:13px/1.6 ui-monospace,monospace}
 .local-content-compose{font:inherit;font-size:15px;line-height:1.65;white-space:pre-wrap;outline:none;overflow:auto}
@@ -1261,7 +1264,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .local-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .local-preview-heading h3{margin:0}
 #content-preview-frame{width:100%;height:min(62dvh,650px);display:block;border:1px solid var(--line);border-radius:6px;background:#fff}
-@media(max-width:420px){.local-content-toolbar .blogger-editor-tool{min-width:29px;min-height:32px}.local-content-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.local-content-toolbar .blogger-editor-tool{min-height:32px}.local-content-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .blogger-editor-field{display:grid;gap:6px;min-width:0;margin:0}
 .blogger-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .blogger-editor-label{font-size:12px;font-weight:650;color:var(--fg)}
@@ -1643,6 +1646,42 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <symbol id="i-tool-lock" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="var(--ui-icon-accent,currentColor)"/></symbol>
 <symbol id="i-tool-copy" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="var(--ui-icon-accent,currentColor)"/></symbol>
 <symbol id="i-tool-check" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M6 4h6.5a4 4 0 0 1 0 8H6V4zM6 12h7.5a4 4 0 0 1 0 8H6v-8z"/></symbol>
+<symbol id="i-italic" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M10 4h9M5 20h9M15 4 9 20"/></symbol>
+<symbol id="i-underline" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M6 4v8a6 6 0 0 0 12 0V4M4 21h16"/></symbol>
+<symbol id="i-strike" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M17.5 6.5C16 4.8 14 4 12 4c-3 0-5 1.5-5 4 0 1.6 1.1 2.7 3.5 3.5M6 17.5c1.5 1.7 3.5 2.5 6 2.5 3 0 5-1.5 5-4 0-1.5-1.1-2.6-3.5-3.3M3 12h18"/></symbol>
+<symbol id="i-heading" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M3 5v14M11 5v14M3 12h8M15 10a3 3 0 0 1 6 1c0 2-2 3-4 5l-2 2h6"/></symbol>
+<symbol id="i-paragraph" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M18 4H10a5 5 0 0 0 0 10h2M12 4v16M17 4v16"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M10 5c-4 2-6 5-6 9v3h6v-6H6M20 5c-4 2-6 5-6 9v3h6v-6h-4"/></symbol>
+<symbol id="i-direction-ltr" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M4 7h10M4 11h7M4 15h10M4 19h7"/><path d="M15 12h6m-3-3 3 3-3 3" stroke="var(--ui-icon-accent,currentColor)"/></symbol>
+<symbol id="i-direction-rtl" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M20 7H10M20 11h-7M20 15H10M20 19h-7"/><path d="M9 12H3m3-3-3 3 3 3" stroke="var(--ui-icon-accent,currentColor)"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="m10 14 4-4M8.5 16.5l-1.2 1.2a4 4 0 0 1-5.6-5.6l5-5a4 4 0 0 1 5.6 0M15.5 7.5l1.2-1.2a4 4 0 0 1 5.6 5.6l-5 5a4 4 0 0 1-5.6 0"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5" stroke="var(--ui-icon-accent,currentColor)"/><path d="m3 17 5-5 4 4 3-3 6 6"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M9 4 4 9l5 5M4 9h9a6 6 0 0 1 0 12"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="m15 4 5 5-5 5M20 9h-9a6 6 0 0 0 0 12"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3M14 14h2"/></symbol>
+<symbol id="i-publish" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M3 11 21 3l-8 18-3-8-7-2zM10 13 21 3"/></symbol>
+<symbol id="i-draft" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M13 3H5v18h14v-9M13 3l6 6h-6zM16 16h-6m0 0 2-2m-2 2 2 2"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M6 19a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 7a6 6 0 0 1 1 12M9 14l3-3 3 3M12 11v9"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M3 3v18h18M7 16v-5M12 16V6M17 16V9"/></symbol>
+<symbol id="i-resource" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h4M7 16h4M15 13h2M15 16h2"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M12 3a9 9 0 1 0 0 18c3 0 2-4 5-4 5 0 5-7 1-11-2-2-4-3-6-3z"/><circle cx="7" cy="10" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8" r="1"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M4 5h16M12 5v14M8 19h8"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M16 4a5 5 0 0 0-6 7L3 18l3 3 7-7a5 5 0 0 0 7-6l-3 3-4-4z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="m8 5 12 7-12 7z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24" data-icon-source="studio:original"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 8 4 4-4 4M13 16h4"/></symbol>
+<symbol id="i-wrap" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M4 6h16M4 12h10a3 3 0 0 1 0 6h-3m3-3-3 3 3 3M4 18h3"/></symbol>
+<symbol id="i-notice-error" viewBox="0 0 24 24" data-icon-source="studio:original"><circle cx="12" cy="12" r="10"/><path d="M7 7l10 10M17 7 7 17"/></symbol>
+<symbol id="i-notice-warn" viewBox="0 0 24 24" data-icon-source="studio:original"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></symbol>
+<symbol id="i-notice-info" viewBox="0 0 24 24" data-icon-source="studio:original"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></symbol>
+<symbol id="i-notice-busy" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M20 12a8 8 0 1 1-8-8"/></symbol>
+<symbol id="i-fullscreen-enter" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M8 3H3v5m13-5h5v5m0 8v5h-5m-8 0H3v-5"/></symbol>
+<symbol id="i-fullscreen-exit" viewBox="0 0 24 24" data-icon-source="studio:original"><path d="M3 8h5V3m13 5h-5V3m5 13h-5v5M3 16h5v5"/></symbol>
 </defs></svg>
 
 <header class="top"><div class="top-in">
@@ -1681,7 +1720,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 </section>
 
 <section class="panel" data-section="layout">
-<div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg>تخطيط القالب</h2><div class="layout-head-controls"><div id="layout-state" role="status">جارٍ التحميل…</div><button type="button" id="layout-fullscreen" class="btn" aria-pressed="false" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path id="layout-fullscreen-enter" d="M8 3H3v5m13-5h5v5m0 8v5h-5m-8 0H3v-5"/><path id="layout-fullscreen-exit" d="M3 8h5V3m13 5h-5V3m5 13h-5v5M3 16h5v5" hidden/></svg><span id="layout-fullscreen-enter-label">ملء الشاشة</span><span id="layout-fullscreen-exit-label" hidden>إنهاء ملء الشاشة</span></button></div></div>
+<div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg>تخطيط القالب</h2><div class="layout-head-controls"><div id="layout-state" role="status">جارٍ التحميل…</div><button type="button" id="layout-fullscreen" class="btn" aria-pressed="false" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use id="layout-fullscreen-enter" href="#i-fullscreen-enter"/><use id="layout-fullscreen-exit" href="#i-fullscreen-exit" hidden/></svg><span id="layout-fullscreen-enter-label">ملء الشاشة</span><span id="layout-fullscreen-exit-label" hidden>إنهاء ملء الشاشة</span></button></div></div>
 <p class="lead">رتّب أدوات القالب وانقلها بين الأقسام كما في صفحة «التخطيط» في Blogger. احفظ التعديلات عند الانتهاء، وتُحفظ نسخة احتياطية قبل كل حفظ.</p>
 <div class="layout-mode-bar">
   <div class="seg layout-seg" role="group" aria-label="تخطيط القالب">
@@ -1698,7 +1737,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
   <div id="layout-pan-wrap" class="layout-pan" hidden><label for="layout-pan">تمرير المخطط أفقياً</label><input id="layout-pan" type="range" min="0" max="0" value="0" dir="ltr"></div><p class="layout-canvas-hint">استخدم العين للإظهار أو الإخفاء، والقلم للتحرير، واسحب المقبض لنقل الأداة أو انقر عليه لاختيار الموضع.</p><div id="layout-canvas-scroll" class="layout-canvas-scroll" tabindex="0"><div id="layout-canvas-viewport"><iframe id="layout-canvas" class="layout-canvas-frame" title="معاينة التخطيط البصري" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div>
 </div>
 <dialog id="layout-add-dialog" aria-labelledby="layout-add-heading" aria-describedby="layout-widget-subtitle">
-  <form id="layout-add-form"><div class="layout-add-head"><div><h3 id="layout-add-heading">إضافة أداة</h3><p id="layout-widget-subtitle" data-no-i18n></p></div><button type="button" class="mini" id="layout-add-close" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button></div>
+  <form id="layout-add-form"><div class="layout-add-head"><div><h3 id="layout-add-heading">إضافة أداة</h3><p id="layout-widget-subtitle" data-no-i18n></p></div><button type="button" class="mini" id="layout-add-close" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div id="layout-widget-modal-body"></div>
   <p id="layout-widget-modal-status" role="alert" aria-live="assertive" hidden></p>
   <div id="layout-widget-modal-footer"></div></form>
@@ -1765,8 +1804,8 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <div class="theme-tools"><input id="customize-search" type="search" placeholder="ابحث عن لون أو خط أو متغير…" aria-label="البحث في إعدادات المظهر"><span id="customize-count" dir="ltr" role="status"></span></div>
 <p class="lead theme-history-help">التراجع والتقدم داخل الجلسة الحالية؛ احفظ المظهر لتطبيق التغييرات على القالب.</p>
 <div class="theme-history-tools" role="group" aria-label="سجل تعديلات المظهر">
-<button id="customize-undo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10 4 5l5-5M4 5h9a7 7 0 0 1 0 14" transform="translate(1 2)"/></svg><span>تراجع خطوة</span><span id="customize-undo-count" data-no-i18n="" class="theme-history-count">0</span></button>
-<button id="customize-redo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 10 5-5-5-5m5 5h-9a7 7 0 0 0 0 14" transform="translate(-1 2)"/></svg><span>تقدم خطوة</span><span id="customize-redo-count" data-no-i18n="" class="theme-history-count">0</span></button>
+<button id="customize-undo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-undo"/></svg><span>تراجع خطوة</span><span id="customize-undo-count" data-no-i18n="" class="theme-history-count">0</span></button>
+<button id="customize-redo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-redo"/></svg><span>تقدم خطوة</span><span id="customize-redo-count" data-no-i18n="" class="theme-history-count">0</span></button>
 <span id="customize-history-state" role="status" class="theme-history-state">لا توجد تغييرات غير محفوظة.</span>
 </div>
 <div class="customize-recovery"><button id="customize-restore" class="btn" type="button" aria-describedby="customize-restore-help" disabled><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg><span>استعادة ما قبل آخر تخصيص</span></button><p id="customize-restore-help" class="note" role="status">لا توجد نسخة محفوظة قبل تخصيص المظهر.</p></div>
@@ -1961,14 +2000,11 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
   const nav=document.querySelector('.tabs');
   const mq=matchMedia('(max-width:720px)');
   const entries=[];
-  const paths={ok:'M5 12l4 4L19 6',error:'M7 7l10 10M17 7L7 17',warn:'M12 7v6M12 17h.01',info:'M12 11v6M12 7h.01',busy:'M20 12a8 8 0 1 1-8-8',close:'M6 6l12 12M18 6L6 18'};
+  const paths={ok:'save',error:'notice-error',warn:'notice-warn',info:'notice-info',busy:'notice-busy',close:'close'};
   const svg=key=>{
-    const ns='http://www.w3.org/2000/svg',node=document.createElementNS(ns,'svg');
-    node.setAttribute('viewBox','0 0 24 24');node.setAttribute('aria-hidden','true');
-    if(key==='warn'||key==='info'||key==='error'){
-      const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','10');node.append(circle);
-    }
-    const path=document.createElementNS(ns,'path');path.setAttribute('d',paths[key]||paths.info);node.append(path);return node;
+    const ns='http://www.w3.org/2000/svg',node=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+    node.setAttribute('viewBox','0 0 24 24');node.setAttribute('aria-hidden','true');node.setAttribute('focusable','false');
+    use.setAttribute('href','#i-'+(paths[key]||paths.info));node.append(use);return node;
   };
   const translate=text=>window.StudioI18n?.t(String(text??''))||String(text??'');
   const normalTone=tone=>Object.hasOwn(paths,tone)&&tone!=='close'?tone:'info';
@@ -2563,10 +2599,10 @@ function h(tag,attrs={},...kids){const el=document.createElement(tag);for(const 
 function icon(name){const s=document.createElementNS(SVG_NS,'svg'),u=document.createElementNS(SVG_NS,'use');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');u.setAttribute('href','#i-'+name);s.append(u);return s;}
 // UI-only decoration; never replace native form controls or their handlers.
 function studioChevron(className){
-  const svg=document.createElementNS(SVG_NS,'svg'),path=document.createElementNS(SVG_NS,'path');
+  const svg=document.createElementNS(SVG_NS,'svg'),path=document.createElementNS(SVG_NS,'use');
   svg.setAttribute('class',className);svg.setAttribute('viewBox','0 0 24 24');
   svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-  path.setAttribute('d','M5 9l7 7 7-7');svg.append(path);return svg;
+  path.setAttribute('href','#i-down');svg.append(path);return svg;
 }
 function decorateStudioControls(root){
   const selectors='select:not(.lang-select),details>summary';

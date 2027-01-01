@@ -95,24 +95,26 @@
       if(block&&block!==rich&&rich.contains(block)){block.setAttribute('dir',dir);sync();}
     };
     const tools=[
-      ['B','خط عريض',()=>format('bold','<strong>','</strong>')],
-      ['I','خط مائل',()=>format('italic','<em>','</em>')],
-      ['U','خط تحته سطر',()=>format('underline','<u>','</u>')],
-      ['S','خط يتوسطه سطر',()=>format('strikeThrough','<s>','</s>')],
-      ['H2','عنوان فرعي',()=>format('formatBlock','<h2>','</h2>','h2')],
-      ['¶','فقرة',()=>format('formatBlock','<p>','</p>','p')],
-      ['•','قائمة نقطية',()=>format('insertUnorderedList','<ul>\n<li>','</li>\n</ul>')],
-      ['❝','اقتباس',()=>format('formatBlock','<blockquote>','</blockquote>','blockquote')],
-      ['↦','اتجاه من اليسار إلى اليمين',()=>direction('ltr')],
-      ['↤','اتجاه من اليمين إلى اليسار',()=>direction('rtl')],
-      ['↗︎','رابط',()=>{const url=askUrl();if(!url)return;if(mode==='compose'){rich.focus();const selection=document.getSelection();if(selection?.isCollapsed)document.execCommand('insertText',false,url);else document.execCommand('createLink',false,url);sync();}else wrap('<a href="'+escaped(url)+'">','</a>',escaped(url));}],
-      ['▧','صورة برابط',()=>{const url=askUrl();if(!url)return;if(mode==='compose')selectMode('html');wrap('<img src="'+escaped(url)+'" alt="','" />');}],
-      ['↶','تراجع خطوة',()=>{if(mode==='compose'){rich.focus();document.execCommand('undo');sync();}else{source.focus();document.execCommand('undo');source.dispatchEvent(new Event('input',{bubbles:true}));}}],
-      ['↷','تقدم خطوة',()=>{if(mode==='compose'){rich.focus();document.execCommand('redo');sync();}else{source.focus();document.execCommand('redo');source.dispatchEvent(new Event('input',{bubbles:true}));}}]
+      ['bold','خط عريض',()=>format('bold','<strong>','</strong>')],
+      ['italic','خط مائل',()=>format('italic','<em>','</em>')],
+      ['underline','خط تحته سطر',()=>format('underline','<u>','</u>')],
+      ['strike','خط يتوسطه سطر',()=>format('strikeThrough','<s>','</s>')],
+      ['heading','عنوان فرعي',()=>format('formatBlock','<h2>','</h2>','h2')],
+      ['paragraph','فقرة',()=>format('formatBlock','<p>','</p>','p')],
+      ['list','قائمة نقطية',()=>format('insertUnorderedList','<ul>\n<li>','</li>\n</ul>')],
+      ['quote','اقتباس',()=>format('formatBlock','<blockquote>','</blockquote>','blockquote')],
+      ['direction-ltr','اتجاه من اليسار إلى اليمين',()=>direction('ltr')],
+      ['direction-rtl','اتجاه من اليمين إلى اليسار',()=>direction('rtl')],
+      ['link','رابط',()=>{const url=askUrl();if(!url)return;if(mode==='compose'){rich.focus();const selection=document.getSelection();if(selection?.isCollapsed)document.execCommand('insertText',false,url);else document.execCommand('createLink',false,url);sync();}else wrap('<a href="'+escaped(url)+'">','</a>',escaped(url));}],
+      ['image','صورة برابط',()=>{const url=askUrl();if(!url)return;if(mode==='compose')selectMode('html');wrap('<img src="'+escaped(url)+'" alt="','" />');}],
+      ['undo','تراجع خطوة',()=>{if(mode==='compose'){rich.focus();document.execCommand('undo');sync();}else{source.focus();document.execCommand('undo');source.dispatchEvent(new Event('input',{bubbles:true}));}}],
+      ['redo','تقدم خطوة',()=>{if(mode==='compose'){rich.focus();document.execCommand('redo');sync();}else{source.focus();document.execCommand('redo');source.dispatchEvent(new Event('input',{bubbles:true}));}}]
     ];
     for(const [symbol,label,action] of tools){
       const button=make('button',{type:'button',class:'blogger-editor-tool','aria-label':label,title:label});
-      const glyph=make('span',{'data-no-i18n':'',text:symbol});button.append(glyph);
+      const ns='http://www.w3.org/2000/svg',glyph=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+      glyph.setAttribute('class','blogger-ui-icon');glyph.setAttribute('viewBox','0 0 24 24');glyph.setAttribute('aria-hidden','true');glyph.setAttribute('focusable','false');
+      use.setAttribute('href','#i-'+symbol);glyph.append(use);button.append(glyph);
       // Preserve the selection on desktop and touch; tools operate on the editor.
       button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',action);toolbar.append(button);
     }
