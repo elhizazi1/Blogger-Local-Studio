@@ -2263,7 +2263,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     refreshPending.set(loader,pending);return pending;
   };
   return {
-    hasXmlEdits:xmlDirty,confirmXmlDiscard,lockXmlRecovery,unlockXmlRecovery,refreshRestoredXml:()=>Promise.allSettled([loadXml({force:true}),loadHistory(),loadLayoutChoices()]),templateReplaced:()=>loadXml({force:true}),
+    hasXmlEdits:xmlDirty,confirmXmlDiscard,lockXmlRecovery,unlockXmlRecovery,refreshRestoredXml:()=>Promise.allSettled([loadXml({force:true}),loadHistory()]),templateReplaced:()=>loadXml({force:true}),
     hasUnsavedEdits:()=>xmlDirty()||pageDirty()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
     refresh() {
       return Promise.allSettled([loadXml,loadHistory,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
