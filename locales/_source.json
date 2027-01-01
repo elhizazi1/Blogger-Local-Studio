@@ -1390,6 +1390,23 @@
     "layout.duplicateWidgetConfirm": "سيتم نسخ الأداة المحفوظة في القسم نفسه مباشرةً، مع حفظ نسخة احتياطية من القالب.",
     "layout.duplicateWidgetDraft": "لن تُحفظ تعديلات نافذة التحرير غير المعتمدة. يمكنك تعديل النسخة الجديدة بعد إنشائها.",
     "layout.widgetDuplicated": "تم نسخ الأداة في القالب المحلي.",
-    "apiError.layoutWidgetCapacity": "لا يمكن إضافة أداة أخرى إلى هذا القسم."
+    "apiError.layoutWidgetCapacity": "لا يمكن إضافة أداة أخرى إلى هذا القسم.",
+    "customize.restorePrevious": "استعادة ما قبل آخر تخصيص",
+    "customize.restoreNone": "لا توجد نسخة محفوظة قبل تخصيص المظهر.",
+    "customize.restoreInvalid": "تعذر التحقق من نسخة المظهر. راجع سجل نسخ القالب.",
+    "customize.restoreStale": "تغيّر القالب بعد آخر تخصيص. راجع سجل نسخ القالب بدلاً من الاستعادة السريعة.",
+    "customize.restoreChanged": "تغيّر القالب على القرص. أعد تحميل المظهر.",
+    "customize.restoreAlready": "تمت استعادة هذه النسخة بالفعل.",
+    "customize.restoreLegacy": "نسخة قديمة: ستُستعاد نسخة XML كاملة، وقد تتراجع تعديلات أخرى.",
+    "customize.restoreMeaning": "تستعيد نسخة XML كاملة قبل آخر حفظ للمظهر، وليس خطوة تراجع.",
+    "customize.restoreLegacyConfirm": "النسخة القديمة غير مرتبطة بإصدار محفوظ. هل تريد استعادة XML كاملاً؟ قد تتراجع تعديلات أخرى. سيُحفظ القالب الحالي في السجل أولاً.",
+    "customize.restoreConfirm": "هل تريد استعادة نسخة XML الكاملة قبل آخر حفظ للمظهر؟ سيُحفظ القالب الحالي في السجل أولاً.",
+    "customize.restoreSuccess": "تمت استعادة النسخة السابقة للمظهر.",
+    "apiError.appearanceRestoreInvalid": "تعذر التحقق من نسخة استعادة المظهر",
+    "apiError.appearanceRestoreStale": "تعديلات القالب اللاحقة تمنع استعادة المظهر السريعة. استخدم سجل القالب.",
+    "apiError.appearanceBackupChanged": "تغيّرت نسخة المظهر الاحتياطية. أعد تحميل المظهر وحاول مجدداً.",
+    "apiError.appearanceLegacyConfirm": "أكّد استعادة النسخة القديمة الكاملة للمظهر.",
+    "apiError.appearanceBackupFailed": "تعذّر إنشاء نسخة احتياطية للقالب الحالي",
+    "apiError.recoveryStale": "تغيّر القالب على القرص بعد تحميل الاستعادة. أعد التحميل وحاول مجدداً."
   }
 }

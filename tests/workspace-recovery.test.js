@@ -63,6 +63,10 @@ test('saved workspace restores, histories and content backups belong only to the
   assert.ok(aBackup);const aHistory=(await api('history')).snapshots;
   assert.ok(aHistory.length>=3);
   assert.equal((await api('layout')).canRestore,true);assert.equal((await api('theme')).canRestore,true);
+  const staleTheme=await api('theme/recovery');assert.equal(staleTheme.restoreStatus,'stale');
+  const alphaRaw=await getXml();
+  assert.equal((await call('theme/restore','POST',{revision:staleTheme.revision,backupRevision:staleTheme.backupRevision})).status,409);
+  assert.equal(await getXml(),alphaRaw);
   await switchTo('beta');
   assert.equal(await getXml(),betaInitial);
   assert.equal((await api('layout')).canRestore,false);assert.equal((await api('theme')).canRestore,false);
@@ -93,7 +97,8 @@ test('saved workspace restores, histories and content backups belong only to the
   assert.equal((await call('history/restore','POST',{id:bHistory[0].id})).status,404);
   assert.equal((await call('project-files/restore-content','POST',{id:bBackup.id,stamp:bBackup.stamp})).status,409);
   await api('template/restore','POST',{});assert.equal(await getXml(),alphaCustom);
-  await api('theme/restore','POST',{});assert.equal(await getXml(),alphaLayout);
+  const alphaTheme=await api('theme/recovery');assert.equal(alphaTheme.restoreStatus,'ready');
+  await api('theme/restore','POST',{revision:alphaTheme.revision,backupRevision:alphaTheme.backupRevision});assert.equal(await getXml(),alphaLayout);
   await api('layout/restore','POST',{});assert.equal(await getXml(),alphaInitial);
   await api('project-files/restore-content','POST',{id:aBackup.id,stamp:aBackup.stamp});
   assert.equal((await api('data')).blog.title,'Alpha');
@@ -103,7 +108,8 @@ test('saved workspace restores, histories and content backups belong only to the
   assert.equal((await api('data')).blog.title,'Beta');
   assert.ok((await api('data')).posts.some(p=>p.id==='beta-post'));
   await api('template/restore','POST',{});assert.equal(await getXml(),betaCustom);
-  await api('theme/restore','POST',{});assert.equal(await getXml(),betaLayout);
+  const betaTheme=await api('theme/recovery');assert.equal(betaTheme.restoreStatus,'ready');
+  await api('theme/restore','POST',{revision:betaTheme.revision,backupRevision:betaTheme.backupRevision});assert.equal(await getXml(),betaLayout);
   await api('layout/restore','POST',{});assert.equal(await getXml(),betaInitial);
   // Deleting the saved project detaches its files, not another project's
   // backups and not the old original unsaved project's legacy history.

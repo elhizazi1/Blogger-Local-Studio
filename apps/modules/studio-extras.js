@@ -236,7 +236,7 @@ function extractErrorLine(err) {
 
 const formatMs = ms => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 
-export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},translationWorkspaceChanged=()=>{},canRestoreTheme=canSwitchProject,setThemeRestoring=()=>true,themeRestored=projectSwitched,openThemeImport=()=>{}}={}) {
+export function mountStudioExtras(container,{canReplaceContent=()=>true,contentReplaced=()=>{},setContentReplacing=()=>{},canSwitchProject=()=>true,projectSwitched=()=>{},translationWorkspaceChanged=()=>{},initialXmlRecoveryLock=false,openThemeImport=()=>{}}={}) {
   container.textContent = '';
 
   const notice = el('div', { class: 'tools-status', role: 'status', 'data-tone': '' }, ['جاهز.']);
@@ -406,43 +406,16 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       say(`${t('تم فحص القالب')} (${(v.bytes / 1024).toFixed(1)} KB).`, v.readyForBlogger ? 'ok' : 'warn');
     } catch (e) { say(e.message, 'error'); }finally{validateBusy=false;if(button)button.disabled=false;}
   };
-  let themeRestoreBusy=false;
-  const restoreTheme=async event=>{
-    if(themeRestoreBusy)return;
-    themeRestoreBusy=true;const button=event.currentTarget;button.disabled=true;
-    let locked=false,result=null;
-    try{
-      const {revision}=await api('template?report=0');
-      if(typeof revision!=='string')throw new Error(t('تعذر تحميل إصدار القالب.'));
-      // Recheck after the read, because the user may have edited while it was
-      // in flight. The revision binds the confirmed operation to this disk state.
-      if(!confirmXmlDiscard()||!canRestoreTheme())return;
-      if(!confirm(t('استعادة آخر تخصيص مظهر')+'\n'+t('هل تريد استعادة هذه النسخة من القالب؟')))return;
-      if(setThemeRestoring(true)===false)return;
-      locked=true;xmlSaving=true;++xmlLoadSerial;xmlArea.readOnly=true;
-      result=await api('theme/restore','POST',{revision});
-    }catch(e){say(e.message,'error');}
-    finally{
-      if(locked){xmlSaving=false;xmlArea.readOnly=false;setThemeRestoring(false);}
-      themeRestoreBusy=false;button.disabled=false;
-    }
-    if(result){
-      themeRestored(result);
-      await Promise.allSettled([loadXml({force:true}),loadHistory()]);
-      say('تمت استعادة آخر تخصيص مظهر.');
-    }
-  };
   registerCard(card('مدقّق جاهزية الرفع على Blogger', [
     el('div', { class: 'btn-flow' }, [
       el('button', { type: 'button', class: 'btn primary', text: 'فحص القالب', title: 'فحص القالب النشط', on: { click: runValidate } }),
-      el('a', { href: '/__studio/api/template/export', download: 'blogger-theme.xml', class: 'btn', text: 'تصدير XML', title: 'تصدير / تنزيل XML' }),
-      el('button', { type: 'button', class: 'btn', text: 'استعادة المظهر', title: 'استعادة آخر تخصيص مظهر', on: { click: restoreTheme } })
+      el('a', { href: '/__studio/api/template/export', download: 'blogger-theme.xml', class: 'btn', text: 'تصدير XML', title: 'تصدير / تنزيل XML' })
     ]),
     valList
   ], { id: 'bls-validator-card', group: 'audit', badge: valBadge, icon: 'shield', accent: 'teal', subtitle: 'تحقق من توافق XML وقواعد الرفع قبل نشر القالب' }));
 
   // 3. Inline XML Code Editor (paired toolbar: zero orphans)
-  let editorRevision, xmlBaseline='', xmlLoadSerial=0, xmlSaving=false;
+  let editorRevision, xmlBaseline='', xmlLoadSerial=0, xmlSaving=initialXmlRecoveryLock,xmlRecoveryLocked=initialXmlRecoveryLock;
   const lineGutter = el('div', { 'aria-hidden': 'true', class: 'tools-gutter', dir: 'ltr' }, ['1']);
   const xmlArea = el('textarea', { rows: 16, dir: 'ltr', spellcheck: 'false', wrap: 'off', 'aria-label': 'محرّر XML' });
   const xmlErrorBadge = el('span', { class: 'tools-badge', 'data-tone': 'error', style: 'display:none' });
@@ -784,6 +757,18 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     });
   }).observe(xmlArea);
   applyEditorView();
+  xmlArea.readOnly=xmlRecoveryLocked;
+  // The appearance panel can restore XML without mounting Developer Tools.
+  // If Tools is already open (or opens mid-restore), acquire its editor lock too.
+  const lockXmlRecovery=()=>{
+    if(xmlSaving)return false;
+    xmlRecoveryLocked=xmlSaving=true;++xmlLoadSerial;xmlArea.readOnly=true;
+    return true;
+  };
+  const unlockXmlRecovery=()=>{
+    if(!xmlRecoveryLocked)return;
+    xmlRecoveryLocked=xmlSaving=false;xmlArea.readOnly=false;
+  };
   const xmlDirty=()=>xmlArea.value!==xmlBaseline;
   const confirmXmlDiscard=()=>!xmlSaving&&(!xmlDirty()||confirm(t('لديك تعديلات غير محفوظة. هل تريد تجاهلها؟')));
   const loadXml = async ({explicit=false,force=false}={}) => {
@@ -2278,7 +2263,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     refreshPending.set(loader,pending);return pending;
   };
   return {
-    hasXmlEdits:xmlDirty,confirmXmlDiscard,templateReplaced:()=>loadXml({force:true}),
+    hasXmlEdits:xmlDirty,confirmXmlDiscard,lockXmlRecovery,unlockXmlRecovery,refreshRestoredXml:()=>Promise.allSettled([loadXml({force:true}),loadHistory(),loadLayoutChoices()]),templateReplaced:()=>loadXml({force:true}),
     hasUnsavedEdits:()=>xmlDirty()||pageDirty()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
     refresh() {
       return Promise.allSettled([loadXml,loadHistory,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));

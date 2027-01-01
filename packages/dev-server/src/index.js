@@ -202,6 +202,33 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       layoutBackup:resolve(folder,'example.before-layout.xml'),
       historyDir:dir||resolve(root,'.bls-history'),contentBackupsDir:dir||contentDir};
   };
+  // Bind the quick appearance rollback to both sides of the saved XML
+  // transaction. A later layout, import, or raw-code save must never be
+  // silently reverted by the quick button. Older, unbound backups remain
+  // explicitly recoverable as full-file restores after separate consent.
+  const customizationDigest=xml=>createHash('sha256').update(xml,'utf8').digest('hex');
+  async function appearanceRecovery(current,backupPath){
+    let xml;
+    try{xml=await readRecoveryXml(backupPath);}
+    catch(error){if(error.code==='ENOENT')return {status:'none'};return {status:'invalid'};}
+    const before=customizationDigest(xml);
+    const backupRevision=customizationDigest(backupPath+'\0'+before);
+    if(current===xml)return {status:'restored',backupRevision,xml};
+    let metadata;
+    try{
+      const raw=await readRecoveryXml(backupPath+'.json');
+      metadata=raw.length<=512?JSON.parse(raw):null;
+    }catch(error){
+      if(error.code==='ENOENT')return {status:'legacy',backupRevision,xml};
+      return {status:'invalid',backupRevision,xml};
+    }
+    if(!metadata||metadata.before!==before||!/^[a-f0-9]{64}$/.test(metadata.after||''))return {status:'invalid',backupRevision,xml};
+    return {status:metadata.after===customizationDigest(current)?'ready':'stale',backupRevision,xml};
+  }
+  async function appearanceRecoveryReport(current,backupPath){
+    const {status,backupRevision}=await appearanceRecovery(current,backupPath);
+    return {revision:revisionOf(current),canRestore:status!=='none'&&status!=='invalid',restoreStatus:status,backupRevision};
+  }
   const clients = new Set();
   let version = 0;
   let writeQueue = Promise.resolve();
@@ -532,10 +559,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             language:scope.blog.language||'en',pageStatus:scope.view.isError?404:200,templateRevision:revisionOf(xml),
             renderWarnings:diagnostics.length,...report});return;
         }
-        if (url.pathname === '/__studio/api/theme' && request.method === 'GET') {
+        if ((url.pathname === '/__studio/api/theme' || url.pathname === '/__studio/api/theme/recovery') && request.method === 'GET') {
           const report=await save(async()=>{
-            const {customizeBackup}=await recoveryPaths();
-            return {...inspectTheme(await readFile(template,'utf8')),canRestore:await hasRecoveryXml(customizeBackup)};
+            const {customizeBackup}=await recoveryPaths(),current=await readFile(template,'utf8');
+            const recovery=await appearanceRecoveryReport(current,customizeBackup);
+            return url.pathname.endsWith('/recovery')?recovery:{...inspectTheme(current),...recovery};
           });
           sendJSON(response,200,report);return;
         }
@@ -557,14 +585,15 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
             if (next.xml === original) return { revision: next.revision };
             const tmp = template + '.' + randomUUID() + '.tmp';
             const {customizeBackup,historyDir}=await recoveryPaths();
-            const tmpBackup = customizeBackup + '.' + randomUUID() + '.tmp';
+            const tmpBackup = customizeBackup + '.' + randomUUID() + '.tmp',tmpMetadata=tmpBackup+'.json';
             try {
-              await writeFile(tmpBackup, original, { flag: 'wx' });
+              await writeFile(tmpBackup, original, { flag: 'wx', mode:0o600 });
+              await writeFile(tmpMetadata, JSON.stringify({before:customizationDigest(original),after:customizationDigest(next.xml)}), { flag: 'wx', mode:0o600 });
               await writeFile(tmp, next.xml, { flag: 'wx' });
               await rename(tmpBackup, customizeBackup);
+              await rename(tmpMetadata, customizeBackup+'.json');
               await rename(tmp, template);
-            } catch (error) { throw error; }
-            finally { await Promise.all([unlink(tmp).catch(() => {}), unlink(tmpBackup).catch(() => {})]); }
+            } finally { await Promise.all([unlink(tmp).catch(() => {}), unlink(tmpBackup).catch(() => {}),unlink(tmpMetadata).catch(()=>{})]); }
             await recordSnapshot(historyDir, original, 'theme').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: next.xml }).catch(() => {});
             return { revision: next.revision };
@@ -576,13 +605,23 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const result = await save(async () => {
             const current=await readFile(template,'utf8');assertRecoveryRevision(current,input);
             const {customizeBackup,historyDir}=await recoveryPaths();
-            let backup; try { backup = await readRecoveryXml(customizeBackup); } catch(error) { if(error.code==='ENOENT')throw Object.assign(new Error('No theme customization backup yet'), { status: 404 });throw error; }
-            try { scanTemplate(backup); } catch (error) { throw Object.assign(new Error('Backup is not valid XML: ' + error.message), { status: 422 }); }
+            const recovery=await appearanceRecovery(current,customizeBackup),backup=recovery.xml;
+            if(recovery.status==='none')throw Object.assign(new Error('No theme customization backup yet'),{status:404});
+            if(recovery.status==='invalid')throw Object.assign(new Error('Appearance backup cannot be verified'),{status:409});
+            if(recovery.status==='stale')throw Object.assign(new Error('Later template edits prevent quick appearance restore. Use template history.'),{status:409});
+            if(input.revision!==revisionOf(current)||input.backupRevision!==recovery.backupRevision)throw Object.assign(new Error('Appearance backup changed. Reload customization and try again.'),{status:409});
+            if(recovery.status==='legacy'&&!(input.allowLegacy===true&&input.revision===revisionOf(current)&&input.backupRevision===recovery.backupRevision))throw Object.assign(new Error('Confirm restoration of the full legacy appearance backup.'),{status:409});
+            try{scanTemplate(backup);}catch(error){throw Object.assign(new Error('Backup is not valid XML: ' + error.message),{status:422});}
             if(current===backup)return {revision:revisionOf(current)};
+            // Refuse to replace the working XML unless an exact readable copy
+            // is recoverable from history, including legacy backup restores.
+            try{
+              const snapshot=await recordSnapshot(historyDir,current,'theme');
+              if(!snapshot||await readSnapshot(historyDir,snapshot.id)!==current)throw new Error('Snapshot verification failed');
+            }catch{throw Object.assign(new Error('Current template could not be backed up'),{status:409});}
             const tmp = template + '.' + randomUUID() + '.tmp';
             try { await writeFile(tmp, backup, { flag: 'wx' }); await rename(tmp, template); }
             finally { await unlink(tmp).catch(() => {}); }
-            await recordSnapshot(historyDir, current, 'theme').catch(() => {});
             await syncActiveWorkspace(workspacesDir, { xml: backup }).catch(() => {});
             return { revision: revisionOf(backup) };
           });

@@ -81,9 +81,16 @@ test('large post selectors and highlighted page context are mounted only when us
  assert.match(html,/list.replaceChildren\(fragment\)/);
 });
 
-test('tools theme restoration acquires both visual editor locks and preserves pending work',()=>{
- assert.match(html,/canRestoreTheme:canRestoreToolsTheme/);
- assert.match(html,/setThemeRestoring:setToolsThemeRestoring/);
+test('appearance restoration belongs to Customize, acquires both visual editor locks and binds full XML recovery',async()=>{
+ const tools=await readFile(new URL('../apps/modules/studio-extras.js',import.meta.url),'utf8');
+ const customize=html.slice(html.indexOf('data-section="customize"'),html.indexOf('id="studio-color-dialog"'));
+ assert.match(customize,/id="customize-restore"/);
+ assert.match(customize,/id="customize-restore-help"/);
+ assert.match(html,/function setAppearanceRestoring\(busy\)/);
+ assert.match(html,/initialXmlRecoveryLock:appearanceRestoreLocked/);
+ assert.match(html,/api\('theme\/restore','POST',\{revision:customizeRevision,backupRevision:state.backupRevision/);
+ assert.doesNotMatch(tools,/api\('theme\/restore'/);
+ assert.match(tools,/lockXmlRecovery/);
  assert.match(html,/!layoutDirty&&!isCustomizeDirty\(\)&&!addDialog.open&&!colorDialog.open/);
  assert.match(html,/renderGallery\(\);setLayoutBusy\(busy\);lockCustomize\(busy\)/);
  assert.match(html,/api\('layout\/restore','POST',\{revision:layout.revision\}\)/);

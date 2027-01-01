@@ -1319,6 +1319,23 @@
     "layout.duplicateWidgetConfirm": "The saved widget will be duplicated in the same section immediately. A theme backup will be saved first.",
     "layout.duplicateWidgetDraft": "Unapplied edits in this dialog will not be saved. You can edit the new widget after duplication.",
     "layout.widgetDuplicated": "Widget duplicated in the local theme.",
-    "apiError.layoutWidgetCapacity": "This section cannot accept another widget"
+    "apiError.layoutWidgetCapacity": "This section cannot accept another widget",
+    "customize.restorePrevious": "Restore before last appearance save",
+    "customize.restoreNone": "No pre-customization backup yet.",
+    "customize.restoreInvalid": "Appearance backup cannot be verified. Check template history.",
+    "customize.restoreStale": "The template changed after the last appearance save. Use template history instead of quick restore.",
+    "customize.restoreChanged": "The template changed on disk. Reload appearance.",
+    "customize.restoreAlready": "This backup is already restored.",
+    "customize.restoreLegacy": "Legacy backup: the entire XML will be restored; other edits may be reverted.",
+    "customize.restoreMeaning": "Restores the full XML saved before the last appearance save, not one undo step.",
+    "customize.restoreLegacyConfirm": "This legacy backup is not linked to a saved revision. Restore the entire XML? Other edits may be reverted. The current template will be saved to history first.",
+    "customize.restoreConfirm": "Restore the entire XML from before the last appearance save? The current template will be saved to history first.",
+    "customize.restoreSuccess": "The previous appearance backup was restored.",
+    "apiError.appearanceRestoreInvalid": "Appearance backup cannot be verified",
+    "apiError.appearanceRestoreStale": "Later template edits prevent quick appearance restore. Use template history.",
+    "apiError.appearanceBackupChanged": "Appearance backup changed. Reload customization and try again.",
+    "apiError.appearanceLegacyConfirm": "Confirm restoration of the full legacy appearance backup.",
+    "apiError.appearanceBackupFailed": "Current template could not be backed up",
+    "apiError.recoveryStale": "The template changed on disk after recovery was loaded. Reload and try again."
   }
 }

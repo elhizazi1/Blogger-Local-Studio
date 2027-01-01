@@ -1531,6 +1531,10 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .customize-config .theme-history-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .customize-config .theme-history-btn{width:100%;min-width:0;justify-content:center;min-height:38px}
 .customize-config .theme-history-state{grid-column:1/-1;margin-inline-start:0}
+.customize-recovery{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-block:0 12px;min-width:0}
+.customize-recovery .btn{width:100%;min-width:0;min-height:38px;justify-content:center;white-space:normal;line-height:1.3;padding:5px 9px;font-size:12px}
+.customize-recovery .btn .ic{width:16px;height:16px}
+.customize-recovery .note{margin:0;font-size:11px;overflow-wrap:anywhere}
 .customize-config .theme-tools{flex-wrap:nowrap}
 .customize-config #customize-count{flex:none;white-space:nowrap}
 #customize-fields{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -1695,6 +1699,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 <button id="customize-redo" class="btn theme-history-btn" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 10 5-5-5-5m5 5h-9a7 7 0 0 0 0 14" transform="translate(-1 2)"/></svg><span>تقدم خطوة</span><span id="customize-redo-count" data-no-i18n="" class="theme-history-count">0</span></button>
 <span id="customize-history-state" role="status" class="theme-history-state">لا توجد تغييرات غير محفوظة.</span>
 </div>
+<div class="customize-recovery"><button id="customize-restore" class="btn" type="button" aria-describedby="customize-restore-help" disabled><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg><span>استعادة ما قبل آخر تخصيص</span></button><p id="customize-restore-help" class="note" role="status">لا توجد نسخة محفوظة قبل تخصيص المظهر.</p></div>
 <div class="customize-group-tools"><label for="customize-group">أقسام المظهر</label><select id="customize-group"></select><button id="customize-reset-group" class="btn" type="button">استعادة القسم</button></div>
 <datalist id="customize-font-families"><option value="Arial, sans-serif"><option value="Roboto, sans-serif"><option value="Georgia, serif"><option value="Times New Roman, serif"><option value="Tahoma, sans-serif"><option value="Verdana, sans-serif"><option value="system-ui, sans-serif"><option value="Noto Sans Arabic, sans-serif"><option value="monospace"></datalist><div id="customize-fields" class="grid"></div></div>
 <aside class="customize-preview-pane"><div class="customize-preview-toolbar"><strong>معاينة حية</strong><div class="customize-preview-devices"><button id="customize-desktop" class="btn" type="button" aria-pressed="true">حاسوب</button><button id="customize-mobile" class="btn" type="button" aria-pressed="false">هاتف</button></div></div><div id="customize-preview-status" role="status"></div><div class="customize-preview-stage"><iframe id="customize-preview-frame" title="معاينة المظهر غير المحفوظ" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></aside></div>
@@ -1979,7 +1984,7 @@ function activateTab(tab){
   document.querySelectorAll('[data-section]').forEach(el=>el.classList.toggle('active',el.dataset.section===tab));
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.tab===tab||(tab==='resources'&&b.dataset.tab==='inspector')))));
   if(tab!=='layout'&&document.documentElement.classList.contains('layout-expanded'))setLayoutFullscreen(false);
-  if(tab==='customize')queueMicrotask(()=>scheduleCustomizePreview());
+  if(tab==='customize')queueMicrotask(()=>{scheduleCustomizePreview();refreshAppearanceRecovery();});
   if(tab==='layout')queueMicrotask(()=>{refreshLayoutCanvas();fitLayoutCanvas();});
   if(tab==='feeds')queueMicrotask(loadFeedInspector);
   if(tab==='resources')queueMicrotask(loadResourceInspector);
@@ -3116,12 +3121,32 @@ byId('download-template').addEventListener('click',async()=>{try{const response=
 let customizeRevision='', customizeVars=[],customizeBusy=false,customizeLoading=false,customizeRequest=0,additionalCssOriginal='',additionalCssAvailable=false;
 const customizeFields=byId('customize-fields'), customizeStatus=byId('customize-status');
 const customizeHistory=new StudioThemeHistory(100),customizeInputs=new Map(),customizeEditGroups=new WeakMap();
-const undoButton=byId('customize-undo'),redoButton=byId('customize-redo');
+const undoButton=byId('customize-undo'),redoButton=byId('customize-redo'),appearanceRestoreButton=byId('customize-restore');
+let appearanceRecovery={restoreStatus:'none'},appearanceRecoveryRequest=0,appearanceRestorePending=false,appearanceRestoreLocked=false;
+function syncAppearanceRecovery(){
+  const help=byId('customize-restore-help'),state=appearanceRecovery.restoreStatus;
+  const changed=state!=='none'&&appearanceRecovery.revision&&appearanceRecovery.revision!==customizeRevision;
+  const message=state==='none'?'لا توجد نسخة محفوظة قبل تخصيص المظهر.':
+    state==='invalid'?'تعذر التحقق من نسخة المظهر. راجع سجل نسخ القالب.':
+    state==='stale'?'تغيّر القالب بعد آخر تخصيص. راجع سجل نسخ القالب بدلاً من الاستعادة السريعة.':
+    changed?'تغيّر القالب على القرص. أعد تحميل المظهر.':
+    state==='restored'?'تمت استعادة هذه النسخة بالفعل.':
+    state==='legacy'?'نسخة قديمة: ستُستعاد نسخة XML كاملة، وقد تتراجع تعديلات أخرى.':
+    'تستعيد نسخة XML كاملة قبل آخر حفظ للمظهر، وليس خطوة تراجع.';
+  if(help.dataset.source!==message){help.dataset.source=message;themeText(help,message);}
+  appearanceRestoreButton.disabled=customizeBusy||customizeLoading||templateBusy||appearanceRestorePending||changed||!['ready','legacy'].includes(state);
+}
+async function refreshAppearanceRecovery(){
+  if(customizeLoading||appearanceRestorePending||templateBusy)return;
+  const serial=++appearanceRecoveryRequest;
+  try{const state=await api('theme/recovery');if(serial===appearanceRecoveryRequest&&!appearanceRestorePending){appearanceRecovery=state;syncAppearanceRecovery();}}
+  catch(_){if(serial===appearanceRecoveryRequest&&!appearanceRestorePending){appearanceRecovery={restoreStatus:'invalid'};syncAppearanceRecovery();}}
+}
 const customizeKey=(v,i)=>i+':'+v.name;
 const themeEntries=variables=>[...variables.map((v,i)=>[customizeKey(v,i),v.value??v.default??'']),...(additionalCssAvailable?[['additional-css',additionalCssOriginal]]:[])];
 function syncCustomizeHistory(){
   const frozen=customizeBusy||customizeLoading||templateBusy;
-  undoButton.disabled=frozen||!customizeHistory.undoCount;redoButton.disabled=frozen||!customizeHistory.redoCount;
+  undoButton.disabled=frozen||!customizeHistory.undoCount;redoButton.disabled=frozen||!customizeHistory.redoCount;syncAppearanceRecovery();
   byId('customize-undo-count').textContent=String(customizeHistory.undoCount);byId('customize-redo-count').textContent=String(customizeHistory.redoCount);
   const dirty=isCustomizeDirty(),state=byId('customize-history-state');state.dataset.dirty=String(dirty);
   const text=dirty?'تعديلات غير محفوظة.':'لا توجد تغييرات غير محفوظة.';
@@ -3359,8 +3384,8 @@ function mountBackgroundControl(v,input,wrapper){
   input.addEventListener('input',sync);sync();
 }
 async function loadCustomize({savedRevision=null}={}){
-  const serial=++customizeRequest;customizeLoading=true;lockCustomize(customizeBusy);
-  try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision;customizeVars=normalizeCustomizeGroups(result.variables);additionalCssOriginal=result.additionalCss||'';additionalCssAvailable=result.additionalCssAvailable===true;closeStudioColor();
+  const serial=++customizeRequest;++appearanceRecoveryRequest;customizeLoading=true;lockCustomize(customizeBusy);
+  try { const result=await api('theme');if(serial!==customizeRequest)return;customizeRevision=result.revision;appearanceRecovery=result;customizeVars=normalizeCustomizeGroups(result.variables);additionalCssOriginal=result.additionalCss||'';additionalCssAvailable=result.additionalCssAvailable===true;closeStudioColor();
     const entries=themeEntries(customizeVars);
     if(savedRevision!==null&&savedRevision===result.revision)customizeHistory.reconcileSaved(entries);else customizeHistory.reset(entries);
     customizeInputs.clear();customizeFields.replaceChildren();
@@ -3409,7 +3434,7 @@ async function loadCustomize({savedRevision=null}={}){
       textarea.addEventListener('input',()=>{customizeHistory.record('additional-css',textarea.value,customizeEditGroups.get(textarea)??null);syncCustomizeHistory();syncCustomizeReset();scheduleCustomizePreview();});customizeInputs.set('additional-css',textarea);themeText(help,'يحفظ CSS الإضافي في قسم مستقل داخل b:skin.');box.append(label,textarea,help);customizeFields.append(heading,box);
     }
     filterCustomize();
-  }catch(e){if(serial===customizeRequest){customizeStatus.textContent='خطأ: '+e.message;}}finally{if(serial===customizeRequest){customizeLoading=false;lockCustomize(customizeBusy);customizePreviewReady=true;scheduleCustomizePreview();}}
+  }catch(e){if(serial===customizeRequest){appearanceRecovery={restoreStatus:'invalid'};customizeStatus.textContent='خطأ: '+e.message;}}finally{if(serial===customizeRequest){customizeLoading=false;lockCustomize(customizeBusy);customizePreviewReady=true;scheduleCustomizePreview();}}
 }
 byId('customize-reload').addEventListener('click',async()=>{if(customizeBusy||customizeLoading||isCustomizeDirty()&&!confirm('لديك تغييرات غير محفوظة. هل تريد تجاهلها؟'))return;lockCustomize(true);try{await loadCustomize();}finally{lockCustomize(false);}});
 byId('customize-save').addEventListener('click',async()=>{
@@ -3418,6 +3443,32 @@ byId('customize-save').addEventListener('click',async()=>{
     if(!Object.keys(changes).length&&!Object.hasOwn(customizeCssChange(),'additionalCss')){customizeStatus.textContent='لا توجد تغييرات';feedback('لا توجد تغييرات');return;}
     const saved=await api('theme','PUT',{revision:customizeRevision,changes,...customizeCssChange()});customizeStatus.textContent='تم حفظ المظهر';feedback('تم حفظ المظهر','ok');await loadCustomize({savedRevision:saved.revision});show(current);
   }catch(e){const i=window.StudioI18n,reason=i?.error(e.message)||e.message,message=(i?.t('تعذر الحفظ:')||'تعذر الحفظ:')+' '+reason;customizeStatus.textContent=message;feedback(message,'error');}finally{lockCustomize(false);}
+});
+appearanceRestoreButton.addEventListener('click',async()=>{
+  if(appearanceRestoreButton.disabled||!canRestoreAppearance())return;
+  appearanceRestorePending=true;++appearanceRecoveryRequest;syncAppearanceRecovery();
+  let locked=false,result=null;
+  try{
+    // Compare against the revision displayed in the panel; never refresh it
+    // just before a write, which could roll back unseen edits in another tab.
+    const state=await api('theme/recovery');
+    appearanceRecovery=state;
+    if(state.revision!==customizeRevision||!['ready','legacy'].includes(state.restoreStatus)||typeof state.backupRevision!=='string'){
+      syncAppearanceRecovery();feedback(byId('customize-restore-help').textContent,'warn');return;
+    }
+    if(!canRestoreAppearance()||studioExtras&&!studioExtras.confirmXmlDiscard())return;
+    const consent=state.restoreStatus==='legacy'?'النسخة القديمة غير مرتبطة بإصدار محفوظ. هل تريد استعادة XML كاملاً؟ قد تتراجع تعديلات أخرى. سيُحفظ القالب الحالي في السجل أولاً.':
+      'هل تريد استعادة نسخة XML الكاملة قبل آخر حفظ للمظهر؟ سيُحفظ القالب الحالي في السجل أولاً.';
+    if(!confirm(consent)||!setAppearanceRestoring(true))return;
+    locked=true;
+    result=await api('theme/restore','POST',{revision:customizeRevision,backupRevision:state.backupRevision,...(state.restoreStatus==='legacy'?{allowLegacy:true}:{})});
+  }catch(e){feedback(e.message,'error');}
+  finally{
+    if(locked)setAppearanceRestoring(false);
+    appearanceRestorePending=false;syncAppearanceRecovery();
+  }
+  if(result){refreshAppearanceRestored(result);await studioExtras?.refreshRestoredXml();feedback('تمت استعادة النسخة السابقة للمظهر.','ok');}
+  else refreshAppearanceRecovery();
 });
 loadCustomize();
 
@@ -3440,7 +3491,7 @@ try{let seen=null;const events=new EventSource('/__events');events.onopen=()=>se
   if(previous===null||previous===e.data||Number(e.data)<=appliedTemplateVersion)return;
   if(templateBusy){deferredTemplateUpdate=Math.max(deferredTemplateUpdate,Number(e.data)||0);return;}
   if(!localEditorBusy)refreshData().catch(()=>{});
-  refreshGallery();loadLayout('sync');show(current);
+  refreshGallery();loadLayout('sync');if(document.querySelector('[data-section="customize"].active'))refreshAppearanceRecovery();show(current);
 };}catch(_){}
 
 let feedInspector, feedLoading, resourceInspector, resourceLoading;
@@ -3465,15 +3516,17 @@ function loadFeedInspector(){
 }
 previewLanguageControl.addEventListener('change',()=>feedInspector?.refresh());
 let studioExtras=null, studioExtrasLoading=null;
-// A restore initiated in Developer Tools modifies the same XML as both
-// visual editors. Acquire their locks together, before issuing the write.
-function canRestoreToolsTheme(){
+// Appearance rollback modifies the same XML as the other editors. Acquire
+// their locks together, including the lazily mounted XML editor.
+function canRestoreAppearance(){
   const allowed=!templateBusy&&!layoutBusy&&!customizeBusy&&!customizeLoading&&!layoutDirty&&!isCustomizeDirty()&&!addDialog.open&&!colorDialog.open;
   if(!allowed)feedback(layoutDirty||isCustomizeDirty()||addDialog.open||colorDialog.open?'تعديلات غير محفوظة':'جارٍ التحميل…','warn');
   return allowed;
 }
-function setToolsThemeRestoring(busy){
-  if(busy&&!canRestoreToolsTheme())return false;
+function setAppearanceRestoring(busy){
+  if(busy&&(!canRestoreAppearance()||studioExtras&&!studioExtras.lockXmlRecovery()))return false;
+  appearanceRestoreLocked=busy;
+  if(!busy)studioExtras?.unlockXmlRecovery();
   templateBusy=busy;if(busy)galleryRequest++;
   renderGallery();setLayoutBusy(busy);lockCustomize(busy);
   if(!busy)queueMicrotask(()=>{
@@ -3483,7 +3536,7 @@ function setToolsThemeRestoring(busy){
   });
   return true;
 }
-function refreshToolsThemeRestored(result){
+function refreshAppearanceRestored(result){
   deferredTemplateUpdate=-1;
   if(result?.revision)templateRevision=result.revision;
   appliedTemplateVersion=Math.max(appliedTemplateVersion,Number(result?.version)||0);
@@ -3501,9 +3554,7 @@ function loadStudioExtras(){
       canSwitchProject:()=>!templateBusy&&!layoutBusy&&!customizeBusy&&((!layoutDirty&&!isCustomizeDirty())||confirm('تبديل القالب سيتجاهل تعديلات التخطيط والمظهر غير المحفوظة. هل تريد المتابعة؟')),
       projectSwitched:refreshTemplateViews,
       translationWorkspaceChanged:resetTranslationLink,
-      canRestoreTheme:canRestoreToolsTheme,
-      setThemeRestoring:setToolsThemeRestoring,
-      themeRestored:refreshToolsThemeRestored,
+      initialXmlRecoveryLock:appearanceRestoreLocked,
       openThemeImport:blogName=>{
         if(templateBusy)return;
         const context=byId('xml-theme-source-context'),name=byId('xml-theme-source-name'),input=byId('xml-file');
