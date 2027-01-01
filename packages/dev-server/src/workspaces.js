@@ -1,5 +1,6 @@
 // Isolated local multi-project workspaces inside .bls-workspaces/ with active workspace auto-sync.
-import { mkdir, readFile, writeFile, readdir, rm, lstat, realpath, rename } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir, rm, lstat, realpath } from 'node:fs/promises';
+import { atomicReplace as rename } from './atomic-replace.js';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 
@@ -152,7 +153,7 @@ export async function deleteWorkspace(workspacesDir, id) {
     if (error.code === 'ENOENT') throw Object.assign(new Error('Workspace not found'), { status: 404 });
     throw error;
   }
-  await rm(dir, { recursive: true, force: false });
+  await rm(dir, { recursive: true, force: false, maxRetries:5, retryDelay:100 });
   // Only the saved workspace is removed. The current working theme and blog
   // files remain open; deleting an active copy simply detaches auto-sync.
   const activeDetached = activeId === safeId;

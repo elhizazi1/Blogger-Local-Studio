@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readFile, writeFile, rename, unlink, access, readdir, mkdir, realpath } from 'node:fs/promises';
+import { readFile, writeFile, unlink, access, readdir, mkdir, realpath } from 'node:fs/promises';
+import { atomicReplace as rename } from './atomic-replace.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { watch, watchFile, unwatchFile } from 'node:fs';
 import { resolve, dirname, basename, relative, isAbsolute, sep } from 'node:path';
@@ -378,7 +379,8 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   const notify = () => { version++; for (const response of clients) response.write(`data: ${version}\n\n`); };
   // Watch the parent directories: atomic saves (write temp + rename) replace the file's
   // inode, which silently ends a watcher attached to the file itself.
-  let pending = null;
+  let pending = null, watchersClosed=false;
+  const watchReads=new Set();
   let notifiedTemplateFingerprint = null;
   const replaceTemplateUnlocked = async (xml, expectedRevision, {syncWorkspace=true,emit=true,recordRecovery=true}={}) => {
     const original = await readFile(template, 'utf8');
@@ -407,21 +409,29 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
   };
   const replaceTemplate = (xml,expectedRevision) => save(()=>replaceTemplateUnlocked(xml,expectedRevision));
   const watched = new Set([template, data].map(file => basename(file)));
-  const debouncedNotify = () => { clearTimeout(pending); pending = setTimeout(notify, 60); };
+  const debouncedNotify = () => { if(watchersClosed)return;clearTimeout(pending); pending = setTimeout(notify, 60); };
   const notifyWatch = (directory, name) => {
+    if(watchersClosed)return;
     if (directory !== dirname(template) || name !== basename(template)) { debouncedNotify(); return; }
-    setTimeout(async () => {
-      try {
-        if (notifiedTemplateFingerprint === revisionOf(await readFile(template, 'utf8'))) return;
-      } catch { /* a removed template must also refresh the preview */ }
-      debouncedNotify();
-    },60).unref();
+    const timer=setTimeout(()=>{
+      watchReads.delete(timer);
+      if(watchersClosed)return;
+      // Read between queued writes, not while an atomic replacement is running.
+      save(async()=>{
+        if(watchersClosed)return;
+        try {
+          if (notifiedTemplateFingerprint === revisionOf(await readFile(template, 'utf8'))) return;
+        } catch { /* a removed template must also refresh the preview */ }
+        debouncedNotify();
+      }).catch(()=>{});
+    },60);
+    watchReads.add(timer);timer.unref();
   };
   const watchers = [];
   for(const directory of new Set([template,data].map(dirname))){
     let fallback=false;
     const poll=()=>{
-      if(fallback)return;fallback=true;
+      if(fallback||watchersClosed)return;fallback=true;
       for(const file of [template,data].filter(f=>dirname(f)===directory)){
         const listener=(current,previous)=>{if(current.mtimeMs!==previous.mtimeMs||current.size!==previous.size)notifyWatch(directory,basename(file));};
         watchFile(file,{persistent:false,interval:1000},listener);watchers.push({close:()=>unwatchFile(file,listener)});
@@ -432,6 +442,12 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       watcher.on('error',()=>{watcher.close();poll();});watchers.push(watcher);
     }catch{poll();}
   }
+  const stopWatchers=()=>{
+    if(watchersClosed)return;
+    watchersClosed=true;clearTimeout(pending);
+    for(const timer of watchReads)clearTimeout(timer);
+    watchReads.clear();watchers.forEach(w=>w.close());
+  };
   const server = http.createServer(async (request, response) => {
     let url;
     try{
@@ -1792,11 +1808,10 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       });
     });
   } catch (error) {
-    clearTimeout(pending);
-    watchers.forEach(w=>w.close());
+    stopWatchers();
     throw error;
   }
-  server.on('close',()=>{translationClosed=true;stopTranslation();});
+  server.on('close',()=>{translationClosed=true;stopTranslation();stopWatchers();});
   if (warmAssets && !offline) {
     Promise.all([readFile(template,'utf8'),readDatabase()]).then(([xml,json])=>{
       const localOrigin='http://127.0.0.1:'+server.address()?.port;
@@ -1804,5 +1819,11 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
       return assets.warm(assets.rewrite(home).ids);
     }).catch(()=>{});
   }
-  return { server, close: () => { translationClosed=true;stopTranslation();clearTimeout(pending); watchers.forEach(w => w.close()); clients.forEach(c => c.end()); server.close(); } };
+  let closing;
+  return { server, close: () => {
+    if(closing)return closing;
+    translationClosed=true;stopTranslation();stopWatchers();clients.forEach(c=>c.end());
+    closing=new Promise(resolve=>server.close(()=>resolve())).then(()=>writeQueue);
+    return closing;
+  } };
 }

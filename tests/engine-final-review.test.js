@@ -18,7 +18,7 @@ test('theme builder rejects includes resolved by symlinks outside the selected r
   await writeFile(join(root,'output.xml'),'EXISTING');
   await assert.rejects(buildTheme({entry:join(root,'entry.xml'),outFile:join(root,'output.xml')}),/escapes theme root|symbolic link/);
   assert.equal(await readFile(join(root,'output.xml'),'utf8'),'EXISTING');
- }finally{await rm(dir,{recursive:true,force:true});}
+ }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 test('theme builder rejects an oversized expansion before replacing existing output',async()=>{
@@ -29,7 +29,7 @@ test('theme builder rejects an oversized expansion before replacing existing out
   await writeFile(join(dir,'output.xml'),'EXISTING');
   await assert.rejects(buildTheme({entry:join(dir,'entry.xml'),outFile:join(dir,'output.xml')}),/5 MiB|size limit/);
   assert.equal(await readFile(join(dir,'output.xml'),'utf8'),'EXISTING');
- }finally{await rm(dir,{recursive:true,force:true});}
+ }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 const imageUrl='https://example.test/picture.png';
@@ -48,7 +48,7 @@ test('re-importing a changed image at the same URL does not mutate backups or pr
   assert.equal(await readFile(assetPath(first,dir),'utf8'),'OLD_IMAGE_BYTES');
   assert.equal(await readFile(assetPath(second,dir),'utf8'),'NEW_IMAGE_BYTES');
   assert.equal((await readdir(dir)).length,2);
- }finally{await rm(dir,{recursive:true,force:true});}
+ }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 function feedEntry(id){return {id:{$t:'tag:blogger.com,1999:blog-1.post-'+id},title:{$t:'Post '+id},content:{$t:'<p>Body</p>'},link:[{rel:'alternate',href:'https://demo.blogspot.com/posts/'+id}],published:{$t:'2026-01-01T10:00:00Z'}};}
@@ -68,7 +68,7 @@ test('public import rejects repeated pagination and preserves existing content w
   };
   await assert.rejects(importBlog({blog:'demo.blogspot.com',outFile,fetchImpl:failure,images:false}),/503/);
   assert.equal(await readFile(outFile,'utf8'),'EXISTING\n');
- }finally{await rm(dir,{recursive:true,force:true});}
+ }finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 test('concurrent workspace switching must not cross-contaminate saved content or XML',async()=>{
@@ -98,7 +98,7 @@ test('concurrent workspace switching must not cross-contaminate saved content or
   await api('workspaces/switch','POST',{id:'beta'});
   await api('workspaces/switch','POST',{id:'alpha'});
   assert.equal((await api('template')).xml,external);
- }finally{studio?.close();await rm(dir,{recursive:true,force:true});}
+ }finally{await studio?.close();await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 test('Blogger infix resizeImage uses the same local-only semantics as the function form',async()=>{
@@ -165,5 +165,5 @@ test('legacy CLI keeps old credentials untouched, uses private HOME, and can sta
   assert.equal(await readFile(oldConfig,'utf8'),'{"clientId":"old-private-config"}');
   const online=start(missingHome,'--online');
   await assert.rejects(online.ready,/writable private home/);
- }finally{await Promise.all(running.map(s=>s.stop().catch(()=>{})));await rm(dir,{recursive:true,force:true});}
+ }finally{await Promise.all(running.map(s=>s.stop().catch(()=>{})));await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });

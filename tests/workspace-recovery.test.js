@@ -85,7 +85,7 @@ test('saved workspace restores, histories and content backups belong only to the
   await importPosts('beta-post');
   const bBackup=(await api('project-files')).contentBackups[0],bHistory=(await api('history')).snapshots;
   assert.ok(bBackup);assert.ok(bHistory.length>=3);
-  await switchTo('alpha');studio.close();await start();
+  await switchTo('alpha');await studio.close();await start();
   assert.deepEqual((await api('history')).snapshots,aHistory);
   assert.deepEqual((await api('project-files')).contentBackups,[aBackup]);
   const alphaLast=await getXml();
@@ -119,7 +119,7 @@ test('saved workspace restores, histories and content backups belong only to the
   assert.deepEqual((await api('history')).snapshots,[]);
   assert.deepEqual((await api('project-files')).contentBackups,[]);
   assert.equal(await readFile(join(root,'fixtures/templates/example.before-import.xml'),'utf8'),legacyBackup);
- }finally{studio?.close();await rm(project,{recursive:true,force:true});}
+ }finally{await studio?.close();await rm(project,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 
@@ -152,7 +152,7 @@ test('linked recovery files and directories are never read or overwritten',async
   await symlink(otherDir,recovery);
   assert.equal((await call('layout')).status,400);
   assert.equal((await call('history')).status,400);
- }finally{studio?.close();await rm(root,{recursive:true,force:true});}
+ }finally{await studio?.close();await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });
 
 
@@ -173,5 +173,5 @@ test('content import refuses to replace local data when the previous content can
   assert.match((await r.json()).error,/content was not replaced/);
   assert.equal(await readFile(file,'utf8'),before);
   assert.deepEqual((await (await call('project-files')).json()).contentBackups,[]);
- }finally{studio?.close();await rm(project,{recursive:true,force:true});}
+ }finally{await studio?.close();await rm(project,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });

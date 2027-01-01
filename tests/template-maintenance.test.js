@@ -23,8 +23,8 @@ async function fixture(fn) {
     });
     await fn({root,call});
   } finally {
-    studio?.close();
-    await rm(root, {recursive:true, force:true});
+    await studio?.close();
+    await rm(root, {recursive:true, force:true, maxRetries:5, retryDelay:100});
   }
 }
 
