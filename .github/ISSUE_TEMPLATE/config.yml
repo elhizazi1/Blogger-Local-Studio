@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide and project documentation
+    url: https://github.com/elhizazi1/Blogger-Local-Studio#documentation
+    about: Read the installation, usage and compatibility guides.
+  - name: Security and private reports
+    url: https://github.com/elhizazi1/Blogger-Local-Studio/blob/main/SECURITY.md
+    about: Report security concerns privately, not in a public issue.

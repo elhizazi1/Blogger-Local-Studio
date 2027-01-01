@@ -1,7 +1,8 @@
 # Support
 
 - [Official website](https://studio.siwane.xyz/)
-- [English documentation](README.md) · [العربية](README.ar.md)
+- [English user guide](docs/USER-GUIDE.md) · [العربية](docs/USER-GUIDE.ar.md)
+- [Report a bug, suggest a feature or share template compatibility](https://github.com/elhizazi1/Blogger-Local-Studio/issues/new/choose)
 - [Template compatibility](docs/COMPATIBILITY.md)
 - [CLI and project files](docs/PROJECT-CLI.md)
 - [Plugin SDK](docs/PLUGIN-SDK.md)

@@ -37,6 +37,8 @@ npm run verify:downloads -- /path/to/theme.xml
 
 The command imports each file into an isolated temporary workspace, exercises the routes, and checks that the original file is unchanged. To inspect the actual appearance and interactive behavior, open Studio, import the file, and try the Preview, Layout, and Customize panels. Upload an exported theme to an independent Blogger test blog before applying it to a live site.
 
+Share your results through the [template compatibility issue form](https://github.com/elhizazi1/Blogger-Local-Studio/issues/new?template=compatibility.yml). Reports from different devices and theme families are welcome even when the result is a failure. Link to authorized public sources rather than uploading third-party commercial XML.
+
 ## Known limits
 
 - Offline previews do not run arbitrary remote dependencies, advertisements, tracker scripts, or Blogger-hosted services. The hosted comment form is replaced with a local availability notice; local content and comments can still be managed in Studio.

@@ -1,0 +1,43 @@
+name: Template compatibility report
+description: Share reproducible results from testing a Blogger XML template locally
+title: "[Compatibility]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for helping improve template coverage. Share only templates you have permission to redistribute. Link to the upstream source rather than uploading commercial or private XML, credentials, blog data, or backups."
+  - type: input
+    id: template
+    attributes:
+      label: Template name and version
+      placeholder: Example Theme 2.0
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Public source link and license (if available)
+  - type: input
+    id: environment
+    attributes:
+      label: Studio version, OS, Node.js version, browser
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What did you test?
+      options:
+        - label: Home and article preview
+        - label: Static pages, search, labels and archives
+        - label: Visual layout and widget editing
+        - label: Appearance customization
+        - label: XML export and re-import
+        - label: Mobile viewport / physical Android
+        - label: Exported theme on a disposable Blogger test blog
+  - type: textarea
+    id: results
+    attributes:
+      label: Results and limitations
+      description: Include what worked, what differed from Blogger, and any reproducible errors.
+    validations:
+      required: true

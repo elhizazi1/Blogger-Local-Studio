@@ -56,6 +56,19 @@
     "README.ar.md",
     "CHANGELOG.md",
     "LICENSE",
-    "THIRD_PARTY_NOTICES.md"
-  ]
+    "THIRD_PARTY_NOTICES.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "SUPPORT.md"
+  ],
+  "homepage": "https://studio.siwane.xyz/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elhizazi1/Blogger-Local-Studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/elhizazi1/Blogger-Local-Studio/issues"
+  },
+  "author": "Jamal El Hizazi (Siwane)"
 }
