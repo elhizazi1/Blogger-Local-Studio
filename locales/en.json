@@ -400,7 +400,7 @@
     "blog.authorName": "Default author name",
     "blog.postsPerPage": "Posts per page",
     "blog.jumpLink": "Read more link text",
-    "tools.lead": "Inline XML editor, Blogger upload validator, backup history & diff, static pages & comments manager, widget CRUD, and multi-workspaces.",
+    "tools.lead": "Inline XML editor, Blogger upload validator, backup history & diff, static pages & comments manager, Studio plugins, and multi-workspaces.",
     "tools.loading": "Loading developer tools…",
     "tools.loadError": "Could not load developer tools.",
     "extras.ready": "Ready.",
@@ -1310,6 +1310,15 @@
     "layout.deleteWidgetConfirm": "Delete this widget from the local theme? A backup will be saved first.",
     "layout.deleteWidgetRestore": "You can restore it using Restore Layout.",
     "layout.deleteWidgetUnsaved": "Save or discard your changes before deleting the widget.",
-    "layout.widgetDeleted": "Widget deleted from the local theme."
+    "layout.widgetDeleted": "Widget deleted from the local theme.",
+    "extras.layoutShortcutTitle": "Blogger widgets in Layout",
+    "extras.layoutShortcut": "Open Layout",
+    "extras.layoutShortcutSubtitle": "Add, duplicate and delete Blogger widgets in the Layout editor",
+    "layout.duplicateWidget": "Duplicate widget",
+    "layout.duplicateWidgetUnsaved": "Save or discard your changes before duplicating the widget.",
+    "layout.duplicateWidgetConfirm": "The saved widget will be duplicated in the same section immediately. A theme backup will be saved first.",
+    "layout.duplicateWidgetDraft": "Unapplied edits in this dialog will not be saved. You can edit the new widget after duplication.",
+    "layout.widgetDuplicated": "Widget duplicated in the local theme.",
+    "apiError.layoutWidgetCapacity": "This section cannot accept another widget"
   }
 }

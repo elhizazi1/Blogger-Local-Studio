@@ -87,3 +87,14 @@ test('widget deletion is a separate confirmed local action and locked widgets re
   assert.match(html,/api\('layout\/widget\/delete','POST',\{id:session.id,revision:session.revision\}\)/);
   assert.match(html,/if\(!found\|\|found.widget.locked\|\|found.section.id!==session.sectionId\)/);
 });
+
+test('both Layout modes use the shared widget editor and Developer Tools only links to it',()=>{
+  assert.match(html,/class:'btn layout-list-add',onclick:\(\)=>openCanvasAdd\(section\)/);
+  assert.match(html,/id:'layout-edit-duplicate'/);
+  assert.match(html,/function drawCanvasDuplicate\(\)/);
+  assert.match(html,/id:'layout-duplicate-confirm',class:'btn primary',type:'submit'/);
+  assert.match(html,/api\('layout\/widget\/duplicate','POST',\{id:session.id,revision:session.revision,respectConstraints:!unlock.checked\}\)/);
+  const extras=readFileSync(new URL('../apps/modules/studio-extras.js',import.meta.url),'utf8');
+  assert.match(extras,/id:'open-layout-widget-editor'/);
+  assert.doesNotMatch(extras,/layout\/widget\/(?:add|duplicate|delete)|loadLayoutChoices/);
+});

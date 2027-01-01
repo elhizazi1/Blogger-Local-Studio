@@ -400,7 +400,7 @@
     "blog.authorName": "اسم الكاتب الافتراضي",
     "blog.postsPerPage": "عدد المقالات في الصفحة",
     "blog.jumpLink": "نص زر قراءة المزيد",
-    "tools.lead": "محرّر XML مباشر، مدقّق جاهزية الرفع على Blogger، سجل النسخ والمقارنة، إدارة الصفحات الثابتة والتعليقات، إضافة/نسخ/حذف الإضافات، والمشاريع المتعددة.",
+    "tools.lead": "محرّر XML مباشر، مدقّق جاهزية الرفع على Blogger، سجل النسخ والمقارنة، إدارة الصفحات الثابتة والتعليقات، وإضافات Studio والمشاريع المتعددة.",
     "tools.loading": "جارٍ تحميل أدوات التطوير…",
     "tools.loadError": "تعذّر تحميل أدوات التطوير.",
     "extras.ready": "جاهز.",
@@ -1310,6 +1310,15 @@
     "layout.deleteWidgetConfirm": "هل تريد حذف هذه الأداة من القالب المحلي؟ ستُحفظ نسخة احتياطية قبل الحذف.",
     "layout.deleteWidgetRestore": "يمكنك استعادتها عبر زر استعادة التخطيط.",
     "layout.deleteWidgetUnsaved": "احفظ تعديلاتك أو تراجع عنها قبل حذف الأداة.",
-    "layout.widgetDeleted": "تم حذف الأداة من القالب المحلي."
+    "layout.widgetDeleted": "تم حذف الأداة من القالب المحلي.",
+    "extras.layoutShortcutTitle": "أدوات Blogger في التخطيط",
+    "extras.layoutShortcut": "فتح التخطيط",
+    "extras.layoutShortcutSubtitle": "إضافة أدوات Blogger ونسخها وحذفها في محرر التخطيط",
+    "layout.duplicateWidget": "نسخ الأداة",
+    "layout.duplicateWidgetUnsaved": "احفظ تعديلاتك أو تراجع عنها قبل نسخ الأداة.",
+    "layout.duplicateWidgetConfirm": "سيتم نسخ الأداة المحفوظة في القسم نفسه مباشرةً، مع حفظ نسخة احتياطية من القالب.",
+    "layout.duplicateWidgetDraft": "لن تُحفظ تعديلات نافذة التحرير غير المعتمدة. يمكنك تعديل النسخة الجديدة بعد إنشائها.",
+    "layout.widgetDuplicated": "تم نسخ الأداة في القالب المحلي.",
+    "apiError.layoutWidgetCapacity": "لا يمكن إضافة أداة أخرى إلى هذا القسم."
   }
 }

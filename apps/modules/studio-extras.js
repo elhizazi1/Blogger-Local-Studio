@@ -428,7 +428,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     }
     if(result){
       themeRestored(result);
-      await Promise.allSettled([loadXml({force:true}),loadHistory(),loadLayoutChoices()]);
+      await Promise.allSettled([loadXml({force:true}),loadHistory()]);
       say('تمت استعادة آخر تخصيص مظهر.');
     }
   };
@@ -817,7 +817,6 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
           xmlErrorBadge.style.display = 'none';
           say('تم حفظ القالب وتحديث المعاينة.');
           runValidate();
-          loadLayoutChoices();
         } catch (e) {
           const errLine = extractErrorLine(e);
           if (errLine) {
@@ -862,7 +861,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
               } catch (e) { say(e.message, 'error'); }
             } } }),
             el('button', { type: 'button', class: 'btn primary', text: 'استعادة', on: { click: async () => {
-              if(!confirmXmlDiscard()||!confirm(t('هل تريد استعادة هذه النسخة من القالب؟')))return;try { await api('history/restore', 'POST', { id: s.id }); say(`${t('تمت استعادة النسخة')} ${s.id}`); loadXml({force:true}); loadLayoutChoices(); }
+              if(!confirmXmlDiscard()||!confirm(t('هل تريد استعادة هذه النسخة من القالب؟')))return;try { await api('history/restore', 'POST', { id: s.id }); say(`${t('تمت استعادة النسخة')} ${s.id}`); loadXml({force:true}); }
               catch (e) { say(e.message, 'error'); }
             } } })
           ])
@@ -876,64 +875,10 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     diffPre
   ], { id: 'bls-history-card', group: 'code', icon: 'history', subtitle: 'استعراض النسخ السابقة ومقارنة التغييرات واستعادتها بنقرة' }));
 
-  // 5. Layout Widget Add / Duplicate / Delete (paired fields + parallel 2-col buttons)
-  const secSelect = el('select', { 'aria-label': 'section' });
-  const typeSelect = el('select', {}, ['HTML', 'Text', 'LinkList', 'TextList', 'Image', 'Label', 'BlogArchive', 'PopularPosts', 'FeaturedPost', 'PageList', 'Profile', 'BlogSearch', 'Attribution'].map(wt => el('option', { value: wt, rawText: wt })));
-  const titleInput = el('input', { type: 'text', placeholder: 'عنوان الإضافة' });
-  const targetWidgetSelect = el('select', { 'aria-label': 'widget' });
-  let choicesRevision,choicesReadSerial=0;
-  const loadLayoutChoices = async () => {
-    const serial=++choicesReadSerial;
-    try {
-      const lay = await api('layout'+(choicesRevision?'?choicesRevision='+encodeURIComponent(choicesRevision):''));
-      if(serial!==choicesReadSerial)return;
-      if(lay.unchanged===true&&lay.revision===choicesRevision)return;
-      choicesRevision=lay.revision;const section=secSelect.value,widget=targetWidgetSelect.value;
-      secSelect.textContent = '';
-      targetWidgetSelect.textContent = '';
-      for (const s of lay.sections || []) {
-        secSelect.appendChild(el('option', { value: s.id, rawText: s.id }));
-        for (const w of s.widgets || []) {
-          targetWidgetSelect.appendChild(el('option', { value: w.id, rawText: `${w.id} (${w.type}${w.title ? ' — ' + w.title : ''})` }));
-        }
-      }
-      if (!secSelect.options.length) secSelect.appendChild(el('option', { value: '', text: 'لا توجد أقسام' }));
-      if (!targetWidgetSelect.options.length) targetWidgetSelect.appendChild(el('option', { value: '', text: 'لا توجد إضافات' }));
-      if([...secSelect.options].some(o=>o.value===section))secSelect.value=section;
-      if([...targetWidgetSelect.options].some(o=>o.value===widget))targetWidgetSelect.value=widget;
-    } catch (e) {if(serial===choicesReadSerial)say(e.message, 'error');}
-  };
-  registerCard(card('إضافة / نسخ / حذف الإضافات في التخطيط', [
-    el('div', { class: 'tools-fields' }, [secSelect, typeSelect, el('div', { class: 'tools-span-all' }, [titleInput])]),
-    el('div', { class: 'btn-flow' }, [
-      el('button', { type: 'button', class: 'btn primary', text: 'إضافة', on: { click: async () => {
-        try {
-          const r = await api('layout/widget/add', 'POST', { sectionId: secSelect.value, type: typeSelect.value, title: titleInput.value.trim(),revision:choicesRevision });
-          titleInput.value = '';
-          say(`${t('تمت إضافة الإضافة:')} ${r.id}`);
-          loadLayoutChoices(); loadXml();
-        } catch (e) { say(e.message, 'error'); }
-      } } }),
-      el('button', { type: 'button', class: 'btn', text: 'تحديث القوائم', on: { click: loadLayoutChoices } })
-    ]),
-    targetWidgetSelect,
-    el('div', { class: 'btn-flow' }, [
-      el('button', { type: 'button', class: 'btn', text: 'نسخ', on: { click: async () => {
-        try {
-          const r = await api('layout/widget/duplicate', 'POST', { id: targetWidgetSelect.value,revision:choicesRevision });
-          say(`${t('تم النسخ إلى:')} ${r.id}`);
-          loadLayoutChoices(); loadXml();
-        } catch (e) { say(e.message, 'error'); }
-      } } }),
-      el('button', { type: 'button', class: 'btn danger', text: 'حذف', on: { click: async () => {
-        if(!confirm(t('هل تريد حذف هذه الإضافة من القالب؟')+'\n'+targetWidgetSelect.value))return;try {
-          const r = await api('layout/widget/delete', 'POST', { id: targetWidgetSelect.value,revision:choicesRevision });
-          say(`${t('تم حذف:')} ${r.deletedId}`);
-          loadLayoutChoices(); loadXml();
-        } catch (e) { say(e.message, 'error'); }
-      } } })
-    ])
-  ], { id: 'bls-widget-crud-card', group: 'content', icon: 'layout', subtitle: 'إدراج إضافات Blogger جديدة أو نسخ وحذف الحالية' }));
+  // 5. Blogger widgets have one shared editor in Layout (visual and list modes).
+  registerCard(card('أدوات Blogger في التخطيط', [
+    el('button', {type:'button',id:'open-layout-widget-editor',class:'btn block',text:'فتح التخطيط',on:{click:()=>document.querySelector('[data-tab="layout"]')?.click()}})
+  ], { id: 'bls-layout-shortcut-card', group: 'content', icon: 'layout', subtitle: 'إضافة أدوات Blogger ونسخها وحذفها في محرر التخطيط' }));
 
   // 6. Static Pages Manager (paired fields + parallel buttons)
   const pageList = el('div', { class: 'tools-list' });
@@ -1767,7 +1712,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
           el('div', { class: 'tools-item-actions' }, [
             w.active ? el('span', { class: 'tools-badge', 'data-tone': 'ok', text: 'نشط' }) : null,
             el('button', { type: 'button', class: 'btn', text: 'تبديل', on: { click: async () => {
-              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();translationWorkspaceChanged();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadLayoutChoices(); loadPages(); loadComments(); }
+              if(w.active||!confirmXmlDiscard()||!canReplaceLocalForms()||!canSwitchProject())return;lockContentReplacement(true);try { await api('workspaces/switch', 'POST', { id: w.id });clearLocalForms();translationWorkspaceChanged();projectSwitched();say(`${t('تم التبديل إلى:')} ${w.name}`); loadWorkspaces(); loadXml({force:true}); loadPages(); loadComments(); }
               catch (e) { say(e.message, 'error'); }finally{lockContentReplacement(false);}
             } } }),
             el('button', { type: 'button', class: 'btn ghost-danger', text: 'حذف', title: 'حذف المشروع المحلي', on: { click: async event => {
@@ -2288,7 +2233,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
       await readProjectFiles({force:true,operation:true});
       if(failure)throw failure;
       showPluginFeedback(projectFileFeedback,message(outcome),'ok');
-      if(mutation&&outcome.kind==='theme'){loadXml({force:true});loadHistory();loadLayoutChoices();projectSwitched();}
+      if(mutation&&outcome.kind==='theme'){loadXml({force:true});loadHistory();projectSwitched();}
       else if(mutation&&outcome.kind==='plugin'){await refreshPluginPanels();}
       else if(mutation&&['posts','pages','blog'].includes(outcome.kind)){if(outcome.kind==='blog')clearLocalForms();loadPages();loadComments();}
     }catch(e){showPluginFeedback(projectFileFeedback,e.message,'error');}
@@ -2336,7 +2281,7 @@ export function mountStudioExtras(container,{canReplaceContent=()=>true,contentR
     hasXmlEdits:xmlDirty,confirmXmlDiscard,templateReplaced:()=>loadXml({force:true}),
     hasUnsavedEdits:()=>xmlDirty()||pageDirty()||commentDirty()||Boolean(bSelectedWrap.querySelector('.blogger-editor[data-dirty=true]')),
     refresh() {
-      return Promise.allSettled([loadXml,loadHistory,loadLayoutChoices,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
+      return Promise.allSettled([loadXml,loadHistory,loadPages,loadComments,loadBloggerStatus,loadWorkspaces,refreshPluginPanels,readProjectFiles].map(refreshOne));
     }
   };
 }

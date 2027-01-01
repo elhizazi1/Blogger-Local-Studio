@@ -158,3 +158,31 @@ test('raw editor and tools layout selectors can revalidate without resending unc
  const changedChoices=await choices(layout.revision);assert.ok(Array.isArray(changedChoices.sections));assert.equal(changedChoices.revision,changed.revision);
  assert.equal((await fetch(base+'/__studio/api/template?report=0',{headers:{Origin:'http://evil.example'}})).status,403);
 },'fixtures/defaults/theme.xml'));
+
+test('duplicate widget honors layout constraints, revision, stored settings and recovery backup',()=>withServer(async({base,file})=>{
+  const original='<html><head><b:skin/></head><body><b:section id="open" maxwidgets="2"><b:widget id="Text1" type="Text" title="Original" locked="true"><b:widget-settings><b:widget-setting name="text">hello &amp; more</b:widget-setting></b:widget-settings></b:widget></b:section><b:section id="closed" showaddelement="false"><b:widget id="Text2" type="Text"/></b:section></body></html>';
+  const template=file('example.xml');await writeFile(template,original);
+  const post=(route,body)=>fetch(base+'/__studio/api/layout/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const before=await get(base);
+  assert.equal((await post('widget/duplicate',{id:'Text2',revision:before.revision,respectConstraints:true})).status,400);
+  assert.equal(await readFile(template,'utf8'),original);
+  assert.equal(await exists(file('example.before-layout.xml')),false);
+  const response=await post('widget/duplicate',{id:'Text1',revision:before.revision,respectConstraints:true});
+  assert.equal(response.status,200);
+  const result=await response.json();assert.equal(result.id,'Text3');
+  const after=await get(base);assert.equal(after.revision,result.revision);
+  assert.deepEqual(after.sections[0].widgets.map(w=>w.id),['Text1','Text3']);
+  assert.equal(after.sections[0].widgets[1].title,after.sections[0].widgets[0].title);
+  assert.deepEqual(after.sections[0].widgets[1].settings,after.sections[0].widgets[0].settings);
+  assert.equal(after.sections[0].widgets[1].locked,false);
+  assert.equal(await readFile(file('example.before-layout.xml'),'utf8'),original);
+  const copied=await readFile(template,'utf8');
+  assert.equal((await post('widget/duplicate',{id:'Text1',revision:before.revision,respectConstraints:false})).status,409);
+  assert.equal((await post('widget/duplicate',{id:'Text1',revision:after.revision,respectConstraints:true})).status,400);
+  assert.equal(await readFile(template,'utf8'),copied);
+  const override=await post('widget/duplicate',{id:'Text1',revision:after.revision,respectConstraints:false});
+  assert.equal(override.status,200);
+  const restored=await post('restore',{revision:(await override.json()).revision});
+  assert.equal(restored.status,200);
+  assert.equal(await readFile(template,'utf8'),copied);
+},'fixtures/defaults/theme.xml'));

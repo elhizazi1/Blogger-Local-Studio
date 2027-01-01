@@ -1013,9 +1013,11 @@ html[dir="rtl"] .widget-link-summary{text-align:right}
 #layout-unlock-wrap .switch-text small{font-size:11px;line-height:1.4}
 #layout-add-dialog[data-mode="move"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
 #layout-add-dialog[data-mode="move"] #layout-add-form{max-height:min(78dvh,620px)}
-#layout-add-dialog[data-mode="delete"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
+#layout-add-dialog[data-mode="delete"],#layout-add-dialog[data-mode="duplicate"]{width:min(380px,calc(100% - 32px));max-height:min(78dvh,620px)}
 .layout-widget-edit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .layout-widget-edit-actions:has(>button:only-child){grid-template-columns:minmax(0,1fr)}
+.layout-widget-edit-actions>button:nth-child(3){grid-column:1/-1}
+.layout-list-add{margin:0 10px 10px;display:flex;width:calc(100% - 20px);min-height:36px;font-size:12px}
 .layout-widget-edit-actions>.btn{width:100%;min-width:0;min-height:36px;padding:5px 8px;justify-content:center;font-size:12px}
 .layout-widget-delete-help{margin:0;line-height:1.6;font-size:13px}
 
@@ -1872,7 +1874,7 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 </section>
 <section class="panel" data-section="tools">
 <div class="panel-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-tools"/></svg>أدوات التطوير</h2></div>
-<p class="lead">محرّر XML مباشر، مدقّق جاهزية الرفع على Blogger، سجل النسخ والمقارنة، إدارة الصفحات الثابتة والتعليقات، إضافة/نسخ/حذف الإضافات، والمشاريع المتعددة.</p>
+<p class="lead">محرّر XML مباشر، مدقّق جاهزية الرفع على Blogger، سجل النسخ والمقارنة، إدارة الصفحات الثابتة والتعليقات، وإضافات Studio والمشاريع المتعددة.</p>
 <div id="tools-root">جارٍ تحميل أدوات التطوير…</div>
 </section>
 </main>
@@ -2374,7 +2376,8 @@ function renderSection(section){
   const heading=h('summary',{class:'lsec-head'},h('div',{},h('h3',{text:section.name,dir:'auto','data-no-i18n':true}),section.name!==section.id&&h('code',{text:section.id,dir:'ltr','data-no-i18n':true})),
     h('div',{class:'badges'},h('span',{class:'badge',text:countLabel(section.widgets.length)}),!section.showAddElement&&h('span',{class:'badge muted',title:'Blogger لا يقبل إضافة أدوات إلى هذا القسم'},'مغلق'),section.maxWidgets&&h('span',{class:'badge muted',text:'حد أقصى '+section.maxWidgets})));
   const open=layoutSectionsOpen.has(section.id)?layoutSectionsOpen.get(section.id):(!matchMedia('(max-width:720px)').matches||section===layout.sections[0]);
-  const article=h('details',{class:'lsec','data-layout-section':section.id,open},heading,list);
+  const add=mayAddCanvasWidget(section)?h('button',{type:'button',class:'btn layout-list-add',onclick:()=>openCanvasAdd(section)},icon('plus'), 'إضافة أداة'):null;
+  const article=h('details',{class:'lsec','data-layout-section':section.id,open},heading,list,add);
   article.addEventListener('toggle',()=>{if(article.isConnected)layoutSectionsOpen.set(section.id,article.open);});
   heading.addEventListener('dragover',e=>{if(!dragId)return;const from=findWidget(dragId);if(!from||!canAccept(section,from.section))return;e.preventDefault();e.dataTransfer.dropEffect='move';article.open=true;});
   heading.addEventListener('drop',e=>{if(!dragId)return;const from=findWidget(dragId);if(!from||!canAccept(section,from.section))return;e.preventDefault();const id=dragId;dragId=null;clearDropMarks();moveWidget(id,section.id,section.widgets.length);});
@@ -2554,7 +2557,15 @@ function drawWidgetConfiguration(){
     widgetModal={mode:'delete',revision:layout.revision,id:session.id,sectionId:found.section.id,edit:session};
     drawCanvasDelete();
   }},'trash');
-  const editActions=changePosition?h('div',{class:'layout-widget-edit-actions'},changePosition,removeWidget):null;
+  const sourceSection=layout.sections.find(s=>s.id===session.sectionId);
+  const duplicateWidget=adding||!sourceSection?null:makeModalButton('نسخ الأداة',{id:'layout-edit-duplicate',disabled:!mayAddCanvasWidget(sourceSection),title:mayAddCanvasWidget(sourceSection)?'نسخ الأداة':'لا يمكن إضافة أداة أخرى إلى هذا القسم.',onclick:()=>{
+    if(!modalOpenValid())return modalError('أعد تحميل التخطيط قبل متابعة التحرير.');
+    const found=findWidget(session.id);if(!found||!mayAddCanvasWidget(found.section))return;
+    if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits())return modalError('احفظ تعديلاتك أو تراجع عنها قبل نسخ الأداة.');
+    widgetModal={mode:'duplicate',revision:layout.revision,id:session.id,sectionId:found.section.id,edit:session};
+    drawCanvasDuplicate();
+  }},'tool-copy');
+  const editActions=changePosition?h('div',{class:'layout-widget-edit-actions'},changePosition,duplicateWidget,removeWidget):null;
   modalBody.replaceChildren(h('label',{class:'widget-setting-toggle',for:visible.id},h('span',{text:'إظهار الأداة'}),visible),h('div',{class:'widget-config-field'},h('label',{for:title.id,text:'عنوان الأداة'}),title),...(editActions?[editActions]:[]),config,help);
   const submit=makeModalButton(adding?'إضافة وحفظ':'تطبيق التعديلات',{id:'layout-add-submit',type:'submit',class:'btn primary'},adding?'plus':'check');
   modalFooter.replaceChildren(...(adding?[makeModalButton('العودة للقائمة',{id:'layout-widget-back',onclick:drawWidgetCatalog})]:[]),makeModalButton('إلغاء',{id:'layout-add-cancel',onclick:closeWidgetDialog}),submit);
@@ -2615,6 +2626,17 @@ function drawCanvasDelete(){
   const remove=makeModalButton('حذف الأداة',{id:'layout-delete-confirm',class:'btn danger',type:'submit'},'trash');
   modalFooter.replaceChildren(back,remove);modalBody.scrollTop=0;back.focus({preventScroll:true});
 }
+function drawCanvasDuplicate(){
+  const session=widgetModal,found=session&&findWidget(session.id);if(!found)return;
+  addDialog.dataset.mode='duplicate';
+  setWidgetModalHead('نسخ الأداة',[{text:found.widget.title||found.widget.id,dir:'auto',raw:true},{text:found.widget.id,dir:'ltr',raw:true}]);
+  modalBody.replaceChildren(h('p',{class:'note layout-widget-delete-help',text:'سيتم نسخ الأداة المحفوظة في القسم نفسه مباشرةً، مع حفظ نسخة احتياطية من القالب.'}),
+    h('p',{class:'layout-widget-delete-help',text:'لن تُحفظ تعديلات نافذة التحرير غير المعتمدة. يمكنك تعديل النسخة الجديدة بعد إنشائها.'}),
+    ...(unlock.checked&&(!found.section.showAddElement||found.section.maxWidgets&&found.section.widgets.length>=found.section.maxWidgets)?[h('p',{class:'note','data-tone':'warn',text:'قد يرفض Blogger ترتيباً يتجاوز قيوده عند رفع القالب.'})]:[]));
+  const back=makeModalButton('إلغاء',{id:'layout-duplicate-cancel',onclick:()=>{widgetModal=session.edit;drawWidgetConfiguration();}});
+  const duplicate=makeModalButton('نسخ الأداة',{id:'layout-duplicate-confirm',class:'btn primary',type:'submit'},'tool-copy');
+  modalFooter.replaceChildren(back,duplicate);modalBody.scrollTop=0;back.focus({preventScroll:true});
+}
 async function openWidgetEditor(id){
   if(layoutBusy||layoutStale||!layout?.editable||addDialog.open)return;
   const revision=layout.revision;
@@ -2626,11 +2648,23 @@ async function openWidgetEditor(id){
 }
 addForm.addEventListener('submit',async event=>{
   event.preventDefault();
-  const session=widgetModal;if(!session||!modalOpenValid()||(!['move','delete'].includes(session.mode)&&!session.widget)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  const session=widgetModal;if(!session||!modalOpenValid()||(!['move','delete','duplicate'].includes(session.mode)&&!session.widget)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+  if(session.mode==='duplicate'){
+    const found=findWidget(session.id);
+    if(!found||found.section.id!==session.sectionId||!mayAddCanvasWidget(found.section)){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
+    if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){modalError('احفظ تعديلاتك أو تراجع عنها قبل نسخ الأداة.');return;}
+    if(templateBusy||customizeBusy){modalError('جارٍ التحميل…');return;}
+    setLayoutBusy(true);const controls=[...addDialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);for(const [el] of controls)el.disabled=true;
+    try{await api('layout/widget/duplicate','POST',{id:session.id,revision:session.revision,respectConstraints:!unlock.checked});addDialog.close();await loadLayout();feedback('تم نسخ الأداة في القالب المحلي.','ok');show(current);}
+    catch(e){if(e.status===409){layoutStale=true;addDialog.close();modalError('أعد تحميل التخطيط قبل متابعة التحرير.');}else modalError(e.message,'error');}
+    finally{for(const [el,wasDisabled] of controls)el.disabled=wasDisabled;setLayoutBusy(false);}
+    return;
+  }
   if(session.mode==='delete'){
     const found=findWidget(session.id);
     if(!found||found.widget.locked||found.section.id!==session.sectionId){modalError('أعد تحميل التخطيط قبل متابعة التحرير.');return;}
     if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){modalError('احفظ تعديلاتك أو تراجع عنها قبل حذف الأداة.');return;}
+    if(templateBusy||customizeBusy){modalError('جارٍ التحميل…');return;}
     setLayoutBusy(true);const controls=[...addDialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);for(const [el] of controls)el.disabled=true;
     try{await api('layout/widget/delete','POST',{id:session.id,revision:session.revision});addDialog.close();await loadLayout();feedback('تم حذف الأداة من القالب المحلي.','ok');show(current);}
     catch(e){if(e.status===409){layoutStale=true;addDialog.close();modalError('أعد تحميل التخطيط قبل متابعة التحرير.');}else modalError(e.message,'error');}
@@ -2657,6 +2691,7 @@ addForm.addEventListener('submit',async event=>{
   const section=layout.sections.find(s=>s.id===session.sectionId);
   if(layoutDirty||isCustomizeDirty()||studioExtras?.hasUnsavedEdits()){modalError('احفظ تعديلات التخطيط أو تراجع عنها قبل إضافة أداة جديدة.');return;}
   if(!section||!mayAddCanvasWidget(section)||!module.widgetCatalog.some(([type])=>type===w.type))return;
+  if(templateBusy||customizeBusy){modalError('جارٍ التحميل…');return;}
   setLayoutBusy(true);const controls=[...addDialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);for(const [el] of controls)el.disabled=true;
   try{await api('layout/widget/add','POST',{sectionId:session.sectionId,type:w.type,title:w.title,visible:w.visible,settings:Object.fromEntries(w.settings.map(s=>[s.name,s.value])),revision:session.revision,respectConstraints:!unlock.checked});addDialog.close();await loadLayout();feedback('تمت إضافة الأداة إلى القالب المحلي.','ok');show(current);}
   catch(e){if(e.status===409){layoutStale=true;addDialog.close();modalError('أعد تحميل التخطيط قبل متابعة التحرير.');}else modalError(e.message,'error');}

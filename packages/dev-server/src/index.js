@@ -977,7 +977,7 @@ export async function startServer({ port = 4173, host = '127.0.0.1', root = proc
           const result = await save(async () => {
             const original = await readFile(template, 'utf8');
             if (input?.revision && revisionOf(original) !== input.revision) throw Object.assign(new Error('Template changed; reload layout'), {status:409});
-            let dup; try { dup = duplicateWidget(original, input?.id); } catch (e) { throw Object.assign(new Error(e.message), {status: e instanceof LayoutError ? e.status : 400}); }
+            let dup; try { dup = duplicateWidget(original, input?.id, {respectConstraints:input?.respectConstraints}); } catch (e) { throw Object.assign(new Error(e.message), {status: e instanceof LayoutError ? e.status : 400}); }
             const {layoutBackup,historyDir}=await recoveryPaths();
             const tmp = template + '.' + randomUUID() + '.tmp',tmpBackup=layoutBackup+'.'+randomUUID()+'.tmp';
             try { await writeFile(tmp, dup.xml, {flag:'wx'}); await writeFile(tmpBackup, original, {flag:'wx'}); await rename(tmpBackup,layoutBackup); await rename(tmp, template); }

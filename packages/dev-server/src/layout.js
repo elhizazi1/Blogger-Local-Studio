@@ -371,12 +371,16 @@ export function deleteWidget(original, widgetId) {
   throw new LayoutError('Widget not found: ' + widgetId, 404);
 }
 
-export function duplicateWidget(original, widgetId) {
+export function duplicateWidget(original, widgetId, {respectConstraints=false}={}) {
   const initial = collect(parseXml(original));
   if (initial.problems.length) throw new LayoutError(initial.problems[0], 422);
   for (const section of initial.sections) {
     const node = section.widgets.find(w => w.attributes.id === widgetId);
     if (!node) continue;
+    if(respectConstraints===true){
+      const max=Number.parseInt(section.node.attributes.maxwidgets,10);
+      if(/^(false|no)$/i.test(section.node.attributes.showaddelement||'')||(max>0&&section.widgets.length>=max))throw new LayoutError('This section cannot accept another widget',400);
+    }
     const type = node.attributes.type || 'HTML';
     const newId = nextWidgetId(original, type);
     const openEnd = openTagEnd(original, node);
