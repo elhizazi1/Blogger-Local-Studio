@@ -8,10 +8,13 @@
     <a href="LICENSE"><img alt="رخصة MIT" src="https://img.shields.io/badge/License-MIT-299e94?style=flat-square" /></a>
     <img alt="Node.js 20.11+" src="https://img.shields.io/badge/Node.js-20.11%2B-299e94?style=flat-square&amp;logo=node.js&amp;logoColor=white" />
     <img alt="Android والحاسوب" src="https://img.shields.io/badge/Android%20%2F%20Desktop-299e94?style=flat-square&amp;logo=android&amp;logoColor=white" />
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><img alt="إصدار npm" src="https://img.shields.io/npm/v/blogger-local-studio?style=flat-square&amp;color=299e94&amp;logo=npm&amp;label=npm" /></a>
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><img alt="تنزيلات npm الشهرية" src="https://img.shields.io/npm/dm/blogger-local-studio?style=flat-square&amp;color=299e94&amp;label=npm%20downloads" /></a>
   </p>
   <p>
     <a href="https://studio.siwane.xyz/ar/"><strong>الموقع الرسمي</strong></a> ·
     <a href="https://github.com/elhizazi1/Blogger-Local-Studio/releases"><strong>التنزيل</strong></a> ·
+    <a href="https://www.npmjs.com/package/blogger-local-studio"><strong>npm</strong></a> ·
     <a href="docs/USER-GUIDE.ar.md">دليل الاستخدام</a> ·
     <a href="README.md">English</a>
   </p>
@@ -43,7 +46,27 @@
 
 يلزم **Node.js 20.11 أو أحدث**، ويُفضّل إصدار LTS مدعوم. لا يعتمد Studio نفسه على حزم npm خارجية.
 
-### الخيار الأول · ملف ZIP
+### الخيار الأول · التثبيت عبر npm (موصى به)
+
+ثبّت [الحزمة الرسمية العامة على npm](https://www.npmjs.com/package/blogger-local-studio) مرة واحدة على جهازك. لا يتطلب التثبيت حساب npm أو تسجيل الدخول إلى GitHub.
+
+```sh
+npm install -g blogger-local-studio
+bls --version
+```
+
+من مجلد مشروعك، شغّل Studio باستخدام قالب Blogger XML موجود أو أنشئ مشروعاً جديداً:
+
+```sh
+bls init
+bls start
+```
+
+إذا كان مجلدك يحتوي على قالب بالفعل، استخدم الأمر `bls start` مباشرة. راجع [دليل CLI](docs/PROJECT-CLI.md) لاختيار القالب والخيارات المتقدمة.
+
+افتح **http://127.0.0.1:4173/** للبدء. لتحديث Studio لاحقاً، استخدم `npm install -g blogger-local-studio@latest`.
+
+### الخيار الثاني · ملف ZIP
 
 نزّل المشروع النظيف من [GitHub Releases](https://github.com/elhizazi1/Blogger-Local-Studio/releases)، وفك ضغطه في مجلد جديد، ثم شغّل:
 
@@ -53,7 +76,7 @@ npm start
 
 افتح **http://127.0.0.1:4173/** في المتصفح. يعمل Studio دون اتصال افتراضياً، ويضم ستة قوالب عرض أصلية ومقالات تجريبية خيالية، أو يمكنك استيراد قالب Blogger الخاص بك.
 
-### الخيار الثاني · التثبيت مرة واحدة والعمل من أي مجلد
+### الخيار الثالث · إصدارات GitHub وGitHub Packages
 
 نزّل حزمة الإصدار إلى مجلدك الحالي:
 
@@ -69,7 +92,7 @@ bls init
 bls start
 ```
 
-راجع [دليل CLI ومجلدات المشاريع](docs/PROJECT-CLI.md) لاختيار ملف القالب أو تغيير المنفذ والاستيراد والتصدير. تُوزّع الحزمة ذات النطاق المحدد عبر [GitHub Packages](https://github.com/elhizazi1/Blogger-Local-Studio/packages) ويتطلب التثبيت من السجل المصادقة؛ أما ملف الحزمة في Releases فلا يتطلب ذلك.
+راجع [دليل CLI ومجلدات المشاريع](docs/PROJECT-CLI.md) لاختيار ملف القالب أو تغيير المنفذ والاستيراد والتصدير. تُوزّع الحزمة ذات النطاق المحدد عبر [GitHub Packages](https://github.com/elhizazi1/Blogger-Local-Studio/pkgs/npm/blogger-local-studio) ويتطلب التثبيت من السجل المصادقة؛ أما ملف الحزمة في Releases فلا يتطلب ذلك.
 
 ### التطوير من هاتف Android · RawanIDE وTermux
 
