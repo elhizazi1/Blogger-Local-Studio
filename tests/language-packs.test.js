@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp,mkdir,readFile,writeFile,rm,symlink,lstat,readdir } from 'node:fs/promises';
+import { realpath, mkdtemp,mkdir,readFile,writeFile,rm,symlink,lstat,readdir } from 'node:fs/promises';
 import { resolve,join } from 'node:path';
-import { tmpdir as osTmpdir } from 'node:os';
-import { realpathSync } from 'node:fs';
-const tmpdir=()=>realpathSync(osTmpdir());
+import { tmpdir } from 'node:os';
 import { startServer } from '../packages/dev-server/src/index.js';
 import { PACK_FORMAT,validateLanguagePack } from '../packages/dev-server/src/language-packs.js';
 const engineRoot=resolve(import.meta.dirname,'..');
@@ -12,7 +10,7 @@ const source=JSON.parse(await readFile(join(engineRoot,'locales/_source.json'),'
 const validPack=()=>({format:PACK_FORMAT,meta:{code:'zz',name:'Test locale',nativeName:'اختبار',dir:'rtl'},strings:{...english.strings}});
 const call=(base,path,body,options={})=>fetch(base+'/__studio/api/language-packs'+path,{method:body===undefined?'GET':'POST',headers:body===undefined?options:{'content-type':'application/json',...options},body:body===undefined?undefined:JSON.stringify(body)});
 async function fixture(run){
-  const temp=await mkdtemp(join(tmpdir(),'bls-packs-')),home=join(temp,'home'),authDirectory=join(home,'auth'),roots=[join(temp,'p1'),join(temp,'p2')];
+  const temp=await realpath(await mkdtemp(join(tmpdir(),'bls-packs-'))),home=join(temp,'home'),authDirectory=join(home,'auth'),roots=[join(temp,'p1'),join(temp,'p2')];
   await mkdir(home,{mode:0o700});await mkdir(authDirectory,{mode:0o700});await writeFile(join(authDirectory,'sentinel'),'untouched');
   for(const root of roots)await mkdir(root);
   const servers=[];

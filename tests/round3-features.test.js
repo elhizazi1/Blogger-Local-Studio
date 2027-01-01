@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, mkdir, writeFile, readFile, stat, copyFile } from 'node:fs/promises';
-import { tmpdir as osTmpdir } from 'node:os';
-import { realpathSync } from 'node:fs';
-const tmpdir=()=>realpathSync(osTmpdir());
+import { realpath, mkdtemp, rm, mkdir, writeFile, readFile, stat, copyFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import http from 'node:http';
 import {
@@ -20,7 +18,7 @@ import { renderTemplate } from '../packages/blogger-runtime/src/index.js';
 import { createPageScope } from '../packages/mock-data/src/index.js';
 import { startServer } from '../packages/dev-server/src/index.js';
 
-const tmp = () => mkdtemp(join(tmpdir(), 'bls-r3-'));
+const tmp = async () => realpath(await mkdtemp(join(tmpdir(), 'bls-r3-')));
 
 function jsonRes(body, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };

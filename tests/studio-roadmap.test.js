@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { tmpdir as osTmpdir } from 'node:os';
-import { realpathSync } from 'node:fs';
-const tmpdir=()=>realpathSync(osTmpdir());
+import { realpath, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { renderTemplate, sanitizeHtml } from '../packages/blogger-runtime/src/index.js';
 import { evaluate } from '../packages/expression-engine/src/index.js';
@@ -111,7 +109,7 @@ test('layout addWidget, duplicateWidget, and deleteWidget round-trip cleanly', (
 });
 
 test('history snapshots and diffLines work safely', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'bls-hist-'));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'bls-hist-')));
   try {
     const s1 = await recordSnapshot(dir, '<a>1</a>\n<b>2</b>', 'edit');
     const s2 = await recordSnapshot(dir, '<a>1</a>\n<b>2</b>', 'edit');
