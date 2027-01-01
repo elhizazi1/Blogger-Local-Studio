@@ -6,6 +6,7 @@
 - Responsive turquoise Studio shell, accessible controls, Arabic and English interfaces.
 - Unified original SVG icon family across both authoring editors, developer tools, plug-in controls, visual layout and the preview administration bar; balanced seven-column mobile formatting toolbar.
 - Aligned authoring list controls, evenly distributed label suggestions without orphan rows, and paired color-picker and transparency controls at equal heights.
+- Resolve explicitly selected project roots to canonical filesystem paths on Windows and macOS while continuing to reject linked managed children. Cross-platform CLI installation and private-home regression coverage.
 - Interactive template-derived visual layout, including Blogger b:tag wrappers and safe layout CSS, with visibility/edit/add controls, full-viewport auto-fit with enlarged mobile widget cards, compact controls and pinch zoom/touch pan, type-specific widget dialogs, illustrated local widget catalog and expandable widget outline.
 - Direct XML editor with font scaling, word wrap, accurate line numbers and line navigation.
 - Template compatibility analysis, local feed and resource inspectors, audit estimates, backups and project workspaces.

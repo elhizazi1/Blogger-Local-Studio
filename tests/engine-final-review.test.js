@@ -133,7 +133,7 @@ test('legacy CLI keeps old credentials untouched, uses private HOME, and can sta
  const running=[];
  const exe=resolve('packages/cli/src/index.js');
  const start=(thisHome,...flags)=>{
-   const child=spawn(process.execPath,[exe,'start',...flags],{cwd:root,env:{...process.env,PORT:'0',HOME:thisHome,BLS_OFFLINE:'1'},stdio:['ignore','pipe','pipe']});
+   const child=spawn(process.execPath,[exe,'start',...flags],{cwd:root,env:{...process.env,PORT:'0',HOME:thisHome,USERPROFILE:thisHome,BLS_OFFLINE:'1'},stdio:['ignore','pipe','pipe']});
    const closed=once(child,'close');let output='';
    const ready=new Promise((resolve,reject)=>{
      const timer=setTimeout(()=>reject(new Error('Startup timeout '+output)),5000);

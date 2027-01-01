@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, mkdir, writeFile, readFile, stat, copyFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir as osTmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
+const tmpdir=()=>realpathSync(osTmpdir());
 import { join, resolve } from 'node:path';
 import http from 'node:http';
 import {
@@ -104,7 +106,7 @@ test('blogger-api: local auth storage writes mode 0600 and clears tokens cleanly
     assert.deepEqual(saved, { hasClientId: true, hasClientSecret: true, hasApiKey: true });
     await saveBloggerTokens(dir, { access_token: 'secret_tok', expires_in: 3600 });
     const mode = (await stat(join(dir, 'tokens.json'))).mode & 0o777;
-    assert.equal(mode, 0o600);
+    if(process.platform!=='win32')assert.equal(mode, 0o600);
     const loaded = await loadBloggerAuth(dir);
     assert.equal(loaded.config.clientId, 'cid');
     assert.equal(loaded.tokens.access_token, 'secret_tok');

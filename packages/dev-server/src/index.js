@@ -1,8 +1,8 @@
 import http from 'node:http';
-import { readFile, writeFile, rename, unlink, access, readdir, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, unlink, access, readdir, mkdir, realpath } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { watch, watchFile, unwatchFile } from 'node:fs';
-import { resolve, dirname, basename } from 'node:path';
+import { resolve, dirname, basename, relative, isAbsolute, sep } from 'node:path';
 import { createPageScope } from '../../mock-data/src/index.js';
 import { vendorAsset } from '../../blogger-runtime/src/vendor-assets.js';
 import { renderTemplate, createTemplateRenderer } from '../../blogger-runtime/src/index.js';
@@ -175,6 +175,26 @@ export async function ensureWorkingFiles(root,{engineRoot=root,templateFile=reso
 }
 
 export async function startServer({ port = 4173, host = '127.0.0.1', root = process.cwd(), engineRoot = root, templateFile = resolve(root,'fixtures/templates/example.xml'), authDirectory = resolve(root,'.bls-auth'), libraryPath = 'plugin-library/', projectDirectory = null, offline = process.env.BLS_OFFLINE !== '0', allowCdnScripts = process.env.BLS_ALLOW_CDN_SCRIPTS === '1', allowLanApi = process.env.BLS_ALLOW_LAN_API === '1', fetchAsset, warmAssets = true, startupVersion, welcomeAtRoot = true } = {}) {
+  // Resolve only the explicitly selected workspace boundaries once. macOS
+  // may expose /var via /private/var, and Windows may report a short 8.3 home
+  // alias. Keep relative child paths lexical so managed symlinks still fail
+  // the strict realpath/lstat checks in recovery, workspace and file APIs.
+  const suppliedRoot=resolve(root),suppliedProject=projectDirectory===null?null:resolve(projectDirectory);
+  await mkdir(suppliedRoot,{recursive:true});
+  const canonicalRoot=await realpath(suppliedRoot);
+  const canonicalProject=suppliedProject===null?null:await realpath(suppliedProject);
+  const rebase=(file)=>{
+    if(file===null)return null;
+    const absolute=resolve(file);
+    for(const [before,after] of [[suppliedRoot,canonicalRoot],[suppliedProject,canonicalProject]]){
+      if(before===null)continue;
+      const rel=relative(before,absolute);
+      if(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep))return resolve(after,rel);
+    }
+    return absolute;
+  };
+  templateFile=rebase(templateFile);authDirectory=rebase(authDirectory);
+  engineRoot=rebase(engineRoot);root=canonicalRoot;projectDirectory=canonicalProject;
   const frameFeedToken = randomUUID();
   const themeDrafts = new Map(); // short-lived, one-use, host-bound in-memory render candidates
   const adminBarScript = `<script>(${adminBarClient.toString()})(${JSON.stringify(frameFeedToken)})</script>`;

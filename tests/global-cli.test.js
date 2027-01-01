@@ -41,22 +41,30 @@ test('project discovery rejects ambiguous, outside and symbolic paths without re
 
 test('installed bls starts isolated project folders with actual XML, no engine copies and no shared-storage OAuth files',{timeout:60000},async()=>{
  const root=await mkdtemp(join(tmpdir(),'bls-global-install-')),prefix=join(root,'prefix'),home=join(root,'home'),pack=join(root,'packed'),projectA=join(root,'Blog A'),projectB=join(root,'Blog B'),empty=join(root,'Empty');
- const env={...process.env,HOME:home,npm_config_cache:join(root,'npm-cache'),npm_config_update_notifier:'false',npm_config_audit:'false',npm_config_fund:'false',npm_config_offline:'true'};
+ const env={...process.env,HOME:home,USERPROFILE:home,npm_config_cache:join(root,'npm-cache'),npm_config_update_notifier:'false',npm_config_audit:'false',npm_config_fund:'false',npm_config_offline:'true'};
  const running=[];let installedRoot;
  try{
   for(const d of [home,pack,projectA,projectB,empty])await mkdir(d,{recursive:true});
-  const result=await execute('npm',['pack','--json','--ignore-scripts','--pack-destination',pack],{cwd:engine,env,maxBuffer:2*1024*1024});
+  const npmCli=process.env.npm_execpath;
+  const npmRun=(args,opts)=>npmCli?execute(process.execPath,[npmCli,...args],opts):execute('npm',args,opts);
+  const result=await npmRun(['pack','--json','--ignore-scripts','--pack-destination',pack],{cwd:engine,env,maxBuffer:2*1024*1024});
   const [pkg]=JSON.parse(result.stdout);
   assert.ok(pkg.files.some(f=>f.path==='packages/cli/src/index.js'));assert.ok(pkg.files.some(f=>f.path==='fixtures/gallery/white.xml'));
   assert.ok(!pkg.files.some(f=>f.path.startsWith('.bls')||f.path.startsWith('fixtures/data/')||f.path.startsWith('fixtures/templates/')));
-  await execute('npm',['install','-g','--offline','--ignore-scripts','--no-audit','--no-fund','--prefix',prefix,join(pack,pkg.filename)],{cwd:root,env});
-  const bls=join(prefix,'bin','bls');
-  installedRoot=join(prefix,'lib/node_modules/blogger-local-studio');
-  await execute('chmod',['-R','a-w',installedRoot]);
-  assert.equal((await execute(bls,['--version'],{cwd:root,env})).stdout.trim(),'1.0.0');
-  await assert.rejects(execute(bls,['start'],{cwd:empty,env}),/No theme XML found/);
+  await npmRun(['install','-g','--offline','--ignore-scripts','--no-audit','--no-fund','--prefix',prefix,join(pack,pkg.filename)],{cwd:root,env});
+  const win=process.platform==='win32';
+  installedRoot=win?join(prefix,'node_modules/blogger-local-studio'):join(prefix,'lib/node_modules/blogger-local-studio');
+  const bls=win?join(installedRoot,'packages/cli/src/index.js'):join(prefix,'bin','bls');
+  if(win)assert.ok((await lstat(join(prefix,'bls.cmd'))).isFile());
+  const cliArgs=args=>win?[bls,...args]:args;
+  const cliExe=win?process.execPath:bls;
+  const runCLI=(args,opts)=>execute(cliExe,cliArgs(args),opts);
+  const startCLI=(args,cwd,env)=>start(cliExe,cliArgs(args),cwd,env);
+  if(!win)await execute('chmod',['-R','a-w',installedRoot]);
+  assert.equal((await runCLI(['--version'],{cwd:root,env})).stdout.trim(),'1.0.0');
+  await assert.rejects(runCLI(['start'],{cwd:empty,env}),/No theme XML found/);
   assert.deepEqual(await readdir(empty),[]);
-  await execute(bls,['init'],{cwd:empty,env});
+  await runCLI(['init'],{cwd:empty,env});
   assert.equal(await readFile(join(empty,'theme.xml'),'utf8'),demo);
   await writeFile(join(empty,'theme.xml'),marker(demo,'EDITABLE_INIT'));
   assert.match(await readFile(join(empty,'theme.xml'),'utf8'),/EDITABLE_INIT/);
@@ -64,7 +72,7 @@ test('installed bls starts isolated project folders with actual XML, no engine c
   const aFile=join(projectA,'my Blogger theme.xml'),bFile=join(projectB,'قالب.xml');
   const first=marker(demo,'EXTERNAL_A_ORIGINAL'),second=marker(demo,'EXTERNAL_B_ORIGINAL');
   await writeFile(aFile,first);await writeFile(bFile,second);
-  const a=start(bls,['start'],projectA,env),b=start(bls,['start','--project',projectB],root,env);running.push(a,b);
+  const a=startCLI(['start'],projectA,env),b=startCLI(['start','--project',projectB],root,env);running.push(a,b);
   const [urlA,urlB]=await Promise.all([a.ready,b.ready]);
   assert.notEqual(urlA,urlB);
   for(const url of [urlA,urlB]){
@@ -95,11 +103,11 @@ test('installed bls starts isolated project folders with actual XML, no engine c
   await api(urlA,'blogger/config','POST',{clientId:'local-test.apps.googleusercontent.com'});
   assert.equal((await (await api(urlB,'blogger/status')).json()).usingDefaultClientId,false);
   assert.equal(JSON.parse(await readFile(join(home,'.bls-studio/auth/config.json'),'utf8')).clientId,'local-test.apps.googleusercontent.com');
-  assert.equal(await lstat(join(prefix,'lib/node_modules/blogger-local-studio/apps/dashboard/index.html')).then(s=>s.isFile()),true);
-  await assert.rejects(lstat(join(prefix,'lib/node_modules/blogger-local-studio/.bls')),/ENOENT/);
+  assert.equal(await lstat(join(installedRoot,'apps/dashboard/index.html')).then(s=>s.isFile()),true);
+  await assert.rejects(lstat(join(installedRoot,'.bls')),/ENOENT/);
   // Return to an existing project: the selected XML and local state survive engine restart.
   await a.stop();running.shift();
-  const restarted=start(bls,['start'],projectA,env);running.push(restarted);
+  const restarted=startCLI(['start'],projectA,env);running.push(restarted);
   assert.equal((await (await api(await restarted.ready,'template')).json()).xml,editor);
- }finally{await Promise.all(running.map(s=>s.stop().catch(()=>{})));if(installedRoot)await execute('chmod',['-R','u+w',installedRoot]).catch(()=>{});await rm(root,{recursive:true,force:true});}
+ }finally{await Promise.all(running.map(s=>s.stop().catch(()=>{})));if(installedRoot&&process.platform!=='win32')await execute('chmod',['-R','u+w',installedRoot]).catch(()=>{});await rm(root,{recursive:true,force:true});}
 });

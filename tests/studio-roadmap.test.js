@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir as osTmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
+const tmpdir=()=>realpathSync(osTmpdir());
 import { join, resolve } from 'node:path';
 import { renderTemplate, sanitizeHtml } from '../packages/blogger-runtime/src/index.js';
 import { evaluate } from '../packages/expression-engine/src/index.js';
