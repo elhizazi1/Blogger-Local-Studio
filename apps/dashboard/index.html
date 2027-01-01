@@ -1233,8 +1233,16 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .local-content-library,.local-content-edit{display:grid;gap:10px;min-width:0}
 .local-content-switch button{flex:1}
 .local-content-library[hidden],.local-content-edit[hidden],#local-post-panel[hidden],#local-page-panel[hidden],.local-content-box [hidden],.local-library-pager[hidden],.local-content-actions [hidden],#content-preview-frame[hidden]{display:none!important}
-.local-library-head,.local-editor-head{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;min-width:0}
+.local-library-head,.local-editor-head{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;min-width:0}
+.local-library-head>.studio-select,.local-editor-settings .studio-select{margin:0;min-width:0}
+.local-library-head>.btn,.local-library-head select,.local-editor-head>.btn{width:100%;min-width:0;height:42px;min-height:42px;margin:0;box-sizing:border-box;justify-content:center}
+.local-library-head>.btn,.local-editor-head>.btn{padding-inline:8px;white-space:nowrap}
 .local-library-head select{margin:0}
+.local-content-library>input[type=search]{margin:0}
+#post-label-suggestions:not(:empty){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-block-start:6px}
+#post-label-suggestions>.blogger-label-chip{grid-column:span 2;min-width:0;width:100%;height:34px;min-height:34px;padding:4px 7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#post-label-suggestions>.local-label-pair{grid-column:span 3}
+#post-label-suggestions>.local-label-single{grid-column:1/-1}
 .local-library-list{display:grid;gap:7px;min-width:0}
 .local-library-row{display:flex;gap:8px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--surface)}
 .local-library-open{flex:1;min-width:0;display:grid;gap:5px;text-align:start;border:0;background:none;color:var(--fg);font:inherit;cursor:pointer;padding:3px 0}
@@ -1595,8 +1603,12 @@ html.layout-expanded .studio-toasts{--studio-toast-nav-offset:0px}
 .theme-font-tools button{min-width:30px;padding:4px;min-height:34px;font-size:12px}
 .theme-font-tools button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}
 .theme-background-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:8px}.theme-background-tools input,.theme-background-tools select{min-width:0;width:100%}
-.theme-color-options{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:5px}.theme-color-options .btn{min-height:26px!important}
-.theme-color-options .btn{min-height:30px;padding:4px 8px;font-size:12px}
+.theme-color-options{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,max-content);align-items:stretch;gap:6px;min-width:0}
+.theme-color-options>.theme-color-trigger,.theme-color-options>.btn{width:100%;height:42px;min-height:42px;min-width:0;margin:0;box-sizing:border-box}
+.theme-color-options>.theme-color-trigger{padding:5px 7px;gap:6px}
+.theme-color-options>.btn{justify-content:center;padding-inline:9px;font-size:12px;white-space:nowrap}
+.theme-color-options>.btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.theme-color-options .color-swatch{width:26px;height:26px}
 @media(min-width:900px) and (hover:hover) and (pointer:fine){.customize-workspace{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.customize-preview-pane{display:block}.customize-preview-pane{position:sticky;top:80px}.customize-config{max-height:72vh;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px}}
 @media(max-width:360px){.theme-font-tools{grid-template-columns:minmax(0,1fr) 68px auto auto}}
 </style>
@@ -2376,8 +2388,13 @@ function renderLocalLabels(){
     for(const name of post.labels||[]){if(name&&!selected.has(name)&&seen.size<12)seen.add(name);}
     if(seen.size>=12)break;
   }
-  for(const name of seen){
-    const el=document.createElement('button');el.type='button';el.className='blogger-label-chip';el.textContent=name;el.setAttribute('data-no-i18n','');el.disabled=localEditorBusy;
+  // A complete row always fills the available width. When a final row would
+  // have one orphan, redistribute the final four labels into two equal pairs.
+  const names=[...seen],pairTail=names.length%3===1&&names.length>1?4:names.length%3===2?2:0;
+  for(const [index,name] of names.entries()){
+    const el=document.createElement('button');el.type='button';el.className='blogger-label-chip';el.textContent=name;el.title=name;el.dir='auto';el.setAttribute('data-no-i18n','');el.disabled=localEditorBusy;
+    if(names.length===1)el.classList.add('local-label-single');
+    else if(pairTail&&index>=names.length-pairTail)el.classList.add('local-label-pair');
     el.addEventListener('click',()=>{if(localEditorBusy)return;const values=new Set(byId('post-labels').value.split(/[,\u060c]/).map(s=>s.trim()).filter(Boolean));if(values.size>=20){feedback('يمكن إضافة 20 تصنيفاً كحد أقصى.','warn');return;}values.add(name);byId('post-labels').value=[...values].join(', ');byId('post-labels').dispatchEvent(new Event('input',{bubbles:true}));});holder.append(el);
   }
 }
@@ -3700,12 +3717,12 @@ async function loadCustomize({savedRevision=null}={}){
         swatch.className='color-swatch';swatch.setAttribute('aria-hidden','true');swatch.append(paint);
         value.className='theme-color-value';value.id=input.id+'-value';value.setAttribute('data-no-i18n','');
         trigger.append(swatch,value);trigger.insertAdjacentHTML('beforeend','<svg class="ic" aria-hidden="true"><use href="#i-adjust"/></svg>');
-        function update(){value.textContent=input.value;setColorSwatch(swatch,input.value);}
+        const actions=document.createElement('div'),transparent=document.createElement('button');actions.className='theme-color-options';transparent.className='btn';transparent.type='button';themeText(transparent,'شفاف');
+        function update(){value.textContent=input.value;value.title=input.value;setColorSwatch(swatch,input.value);transparent.setAttribute('aria-pressed',String(input.value.trim().toLowerCase()==='transparent'));}
         input.addEventListener('input',update);update();
         trigger.addEventListener('click',()=>openStudioColor(input,trigger,v.description||v.name));
-        wrapper.append(trigger);
-        const actions=document.createElement('div'),transparent=document.createElement('button');actions.className='theme-color-options';transparent.className='btn';transparent.type='button';themeText(transparent,'شفاف');
-        transparent.addEventListener('click',()=>{input.value='transparent';input.dispatchEvent(new Event('input',{bubbles:true}));});actions.append(transparent);wrapper.append(actions);
+        transparent.addEventListener('click',()=>{input.value='transparent';input.dispatchEvent(new Event('input',{bubbles:true}));});
+        actions.append(trigger,transparent);wrapper.append(actions);
       }else if(/^(length|size|number)$/i.test(v.type||''))mountNumberControl(v,input,wrapper);
       else if(/^font$/i.test(v.type||''))mountFontControl(v,input,wrapper);
       else if(/^background$/i.test(v.type||''))mountBackgroundControl(v,input,wrapper);

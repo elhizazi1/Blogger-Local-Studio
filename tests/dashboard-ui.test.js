@@ -103,3 +103,14 @@ test('appearance restoration belongs to Customize, acquires both visual editor l
  assert.match(html,/renderGallery\(\);setLayoutBusy\(busy\);lockCustomize\(busy\)/);
  assert.match(html,/api\('layout\/restore','POST',\{revision:layout.revision\}\)/);
 });
+
+test('local authoring controls and appearance color actions share aligned grid rows',()=>{
+ assert.match(html,/\.local-library-head>\.studio-select,\.local-editor-settings \.studio-select\{margin:0;min-width:0\}/);
+ assert.match(html,/\.local-library-head>\.btn,\.local-library-head select,\.local-editor-head>\.btn\{[^}]*height:42px;min-height:42px/);
+ assert.match(html,/#post-label-suggestions:not\(:empty\)\{display:grid;grid-template-columns:repeat\(6,minmax\(0,1fr\)\);gap:6px;margin-block-start:6px\}/);
+ assert.match(html,/pairTail=names\.length%3===1&&names\.length>1\?4:names\.length%3===2\?2:0/);
+ assert.match(html,/#post-label-suggestions>\.local-label-pair\{grid-column:span 3\}/);
+ assert.match(html,/\.theme-color-options\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(72px,max-content\);align-items:stretch/);
+ assert.match(html,/\.theme-color-options>\.theme-color-trigger,\.theme-color-options>\.btn\{[^}]*height:42px;min-height:42px/);
+ assert.match(html,/actions\.append\(trigger,transparent\);wrapper\.append\(actions\);/);
+});
